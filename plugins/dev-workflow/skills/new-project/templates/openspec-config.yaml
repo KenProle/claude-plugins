@@ -23,9 +23,12 @@ rules:
       free number in both openspec/specs/ and openspec/changes/. Never renumber or reuse an ID;
       a removed requirement's ID is retired.
     - >-
-      A requirement keeps its ID for life. A MODIFIED requirement repeats its existing header
-      exactly (OpenSpec matches on it); to change the name after the ID, use a RENAMED entry. If
-      the same change also modifies that requirement, the MODIFIED header uses the new (TO:) name.
+      A requirement keeps its ID for life. A MODIFIED block repeats its requirement header
+      exactly as it stands after this change's RENAMED entries (the current header, or the TO:
+      header if this change renames it), and repeats every existing scenario header unchanged;
+      OpenSpec matches on both. Change a requirement's name only through RENAMED. Scenarios can't
+      be renamed or dropped through a delta: keep the existing ones and add new scenarios with
+      new IDs.
   design:
     - Justify any new dependency, or state that none are added.
   tasks:
