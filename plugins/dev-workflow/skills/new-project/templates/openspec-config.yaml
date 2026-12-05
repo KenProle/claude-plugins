@@ -22,7 +22,9 @@ rules:
       capability: "### Requirement: AB-3 Name" and "#### Scenario: AB-3.1 Name". Find the next
       free number in both openspec/specs/ and openspec/changes/. Never renumber or reuse an ID;
       a removed requirement's ID is retired.
-    - "A MODIFIED or RENAMED requirement keeps its ID; only the text after the ID may change."
+    - >-
+      A requirement keeps its ID for life. A MODIFIED requirement repeats its existing header
+      exactly (OpenSpec matches on it); to change the name after the ID, use a RENAMED entry.
   design:
     - Justify any new dependency, or state that none are added.
   tasks:
