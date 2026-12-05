@@ -50,5 +50,5 @@ Features are specified before they're built, with [OpenSpec](https://github.com/
 - `openspec/specs/` holds the living specs (current behavior, per capability); `openspec/changes/<name>/` holds in-flight changes: `proposal.md`, delta `specs/`, `design.md`, `tasks.md`. Archiving a change merges its deltas into the living specs.
 - `openspec/config.yaml` holds project-wide constraints and per-artifact rules that are injected into every artifact; read it before writing one.
 - Use the `/opsx:explore`, `/opsx:propose`, `/opsx:apply` and `/opsx:archive` skills, or the CLI: `openspec status --change <name>`, `openspec validate --all --strict`.
-- Requirements and scenarios carry stable IDs in their headers (`### Requirement: AB-3 …`, `#### Scenario: AB-3.1 …`), one prefix per capability. OpenSpec matches requirements by header text, so never renumber or reuse an ID. Tests start their names with the scenario ID they cover.
+- Requirements and scenarios carry stable IDs in their headers (`### Requirement: AB-3 …`, `#### Scenario: AB-3.1 …`), one prefix per capability. OpenSpec matches requirements by header text, so never renumber or reuse an ID, and a MODIFIED block keeps every existing scenario header (see the rule in `openspec/config.yaml`). Tests start their names with the scenario ID they cover.
 - Capability prefixes in use: none yet.

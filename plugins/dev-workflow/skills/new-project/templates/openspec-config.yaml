@@ -24,11 +24,13 @@ rules:
       a removed requirement's ID is retired.
     - >-
       A requirement keeps its ID for life. A MODIFIED block repeats its requirement header
-      exactly as it stands after this change's RENAMED entries (the current header, or the TO:
-      header if this change renames it), and repeats every existing scenario header unchanged;
-      OpenSpec matches on both. Change a requirement's name only through RENAMED. Scenarios can't
-      be renamed or dropped through a delta: keep the existing ones and add new scenarios with
-      new IDs.
+      exactly as it stands in openspec/specs/ once this change's RENAMED entries are applied (so
+      the final TO: header if this change renames it), and repeats every existing scenario header
+      unchanged; OpenSpec checks both at archive, so refresh the block if another change archives
+      first. Change the name after the ID only through RENAMED; the TO: header keeps the same ID.
+      A scenario's steps may be rewritten under its existing header, but scenarios can't be
+      renamed or dropped through a delta: to drop one, REMOVE the requirement (retiring its ID)
+      and ADD a replacement under a new ID.
   design:
     - Justify any new dependency, or state that none are added.
   tasks:
