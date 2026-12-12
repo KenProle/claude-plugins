@@ -1,7 +1,7 @@
 ---
 name: new-project
-description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, the kenprole-plugins marketplace, a daily vulnerability check and GitHub merge settings - adapted to the project's language and stack.
-argument-hint: "[all | claude-md | plugins | openspec | vulncheck | github]"
+description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace, a daily vulnerability check and GitHub merge settings - adapted to the project's language and stack.
+argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | github]"
 disable-model-invocation: true
 ---
 
@@ -16,11 +16,12 @@ This copies practices into the repository so they bind everyone who works on it,
 Find out and show the user, briefly:
 
 - Language(s), package managers and their manifest and lock files, supported runtime versions, how the project is built, tested and distributed (binaries, container image, library, web app), and its license (`LICENSE`; if none, ask, don't pick one).
-- Whether a CLAUDE.md, `.claude/settings.json`, `openspec/`, `.github/workflows/` or a README already exist, and what they say.
+- Whether a CLAUDE.md, `.claude/settings.json`, `openspec/`, `docs/`, `.github/workflows/`, `.github/pull_request_template.md` or a README already exist, and what they say.
+- Whether the project has a database with migrations, and how schema changes reach production today (by hand, a workflow, or the platform).
 - The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`).
 - Whether the working tree is clean and the default branch matches its remote.
 
-Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, vulnerability-check workflow, GitHub merge settings and ruleset.
+Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, GitHub merge settings and ruleset.
 
 ## 1. Work on a branch
 
@@ -57,25 +58,47 @@ Add `"trim-reaper@kenprole-plugins": true` only if the user wants it (ask; it su
 
 - Look up the latest OpenSpec release live (npm `@fission-ai/openspec`, and its GitHub releases); never use a version from memory. Pin that exact version in CLAUDE.md, and follow the dependency policy when choosing it (recent-release scrutiny, advisories).
 - Check `openspec init --help` for the current options, then run it for Claude Code in the repository root. Turn telemetry off if it isn't already (`openspec config set telemetry.enabled false`).
-- Replace the generated `openspec/config.yaml` with `templates/openspec-config.yaml`, filled in: the project name, a one-line description, and only constraints the code can't tell an agent (who the users are, what must never be claimed or done, external services allowed).
+- Replace the generated `openspec/config.yaml` with `templates/openspec-config.yaml`, filled in: the project name, a one-line description, and only constraints the code can't tell an agent (who the users are, what must never be claimed or done, external services allowed). Drop the ADR and spec-index rules if the `docs` step isn't set up.
 - Add `openspec validate --all --strict` to CI if CI exists.
 
-## 5. Vulnerability check workflow (`vulncheck`)
+## 5. Docs tree and decision records (`docs`)
+
+Copy `templates/docs/` to `docs/`, filled in for this project (`{{PROJECT_NAME}}`, `{{DATE}}` as today, `{{DEFAULT_BRANCH}}` and the rest; no placeholder may remain), and merge with anything already there (keep existing docs; link them from the map rather than moving them without asking).
+
+- `docs/README.md`: the map of where each kind of knowledge lives, the planning flow (which work needs an OpenSpec change and which only a PR), and the spec index (one row per existing capability, taken from each spec's Purpose; drop the index and OpenSpec rows if the project doesn't use OpenSpec).
+- `docs/adr/`: the template, the index and record 0001 (record lasting decisions as ADRs; without OpenSpec, reword its context and decision to say proposals and PR descriptions instead of OpenSpec changes). Offer, don't write unasked, a few more records for decisions the survey shows were already made (for example the hosting platform or a security boundary); each one marked as written after the fact and checked against the code or the document it cites.
+- `docs/glossary.md`: seed it with the terms the code and specs already use; if there are none yet, replace the placeholder row with "None yet."
+- `docs/maintaining.md`: only the sections that apply (releasing, migrations and owner-only commands, repository settings, incidents), filled from the real setup. Procedure and settings go here; rules every session needs stay in CLAUDE.md, and an owner-only command never sits in the same bullet as an agent rule.
+- `docs/postmortems/TEMPLATE.md`.
+
+## 6. Database migrations (`migrations`)
+
+Only if the project has a database with migrations. The goal is that schema reaches production before, or together with, the code that needs it, without a person remembering a command.
+
+- Add the "Database migrations" section from `templates/claude-md-sections.md` to CLAUDE.md, filled with the stack's real commands (check each with `--help`; don't name a flag from memory).
+- If the hosting platform doesn't already apply migrations on deploy, propose a workflow that applies them on merge to the default branch: a job in a `production` environment that only the default branch may use (and an `if: github.ref == 'refs/heads/<default>'` guard, since manual dispatch can pick any branch), `concurrency` with `cancel-in-progress: false`, `permissions: contents: read`, a dry run before the real run, the database secret set only on the steps that need it (not on dependency installs), and actions pinned by SHA like the other workflows. Check how the runner reaches the database (for example GitHub's hosted runners have no IPv6, so an IPv6-only host needs a pooler or IPv4 address). The user creates the environment and adds the secret; give them the exact steps.
+- Find out whether the app deploys only after migrations succeed or at the same time, and fill the CLAUDE.md section to match. If the app can go live first, additive migrations protect the version already live, but new code still needs its schema in production first: keep the rule that such code merges in a later PR than its migration (or tolerates the missing schema), and say so in the PR. Prefer making the deploy wait for the migration where the platform allows it.
+
+## 7. Pull request template (`pr-template`)
+
+Copy `templates/pull_request_template.md` to `.github/pull_request_template.md`, without its leading comment, dropping the OpenSpec line and the Database section when they don't apply, and the docs checkbox when there is no `docs/` tree (keep the `(with a docs/ tree)` text out of the copy). If the repository already has a template, merge the checklist items into it instead.
+
+## 8. Vulnerability check workflow (`vulncheck`)
 
 If the project has third-party dependencies, add `.github/workflows/vulncheck.yml` with one job named `Vulnerability check` that runs the stack's advisory checker on pull requests, pushes to the default branch, a daily schedule (pick an odd minute, not `:00`) and manual dispatch, with `permissions: contents: read`.
 
 - Go: `go run golang.org/x/vuln/cmd/govulncheck@<pinned version> ./...` after `actions/setup-go` with `go-version-file: go.mod`. npm: `npm audit --audit-level=high` from the directory with `package-lock.json`. Python: `pip-audit` against the pinned requirements. Other stacks: find the established checker and confirm with the user.
 - Pin every action and tool to the latest release, checked live; comment each pin with "Pinned; upgrade deliberately".
 - Add `.github/dependabot.yml` for `github-actions` only, grouped, monthly, so action pins don't go stale.
-- Note in CLAUDE.md that GitHub disables a schedule after 60 days without repository activity.
+- Note in `docs/maintaining.md` (or CLAUDE.md without the `docs` step) that GitHub disables a schedule after 60 days without repository activity.
 
-## 6. GitHub settings (`github`)
+## 9. GitHub settings (`github`)
 
 These change the repository on GitHub, so show the exact settings and ask before each `gh api` call.
 
 - Merge settings: squash merge only (title and body from the PR), delete head branches on merge, allow auto-merge.
-- A ruleset on the default branch requiring a pull request and the CI jobs by their exact names. Rulesets aren't enforced on private repositories on GitHub Free; if that's the case, say so instead of creating one that does nothing. Leave the repo owner an admin bypass for emergencies, and record the ruleset and its required checks in CLAUDE.md.
+- A ruleset on the default branch requiring a pull request and the CI jobs by their exact names. Rulesets aren't enforced on private repositories on GitHub Free; if that's the case, say so instead of creating one that does nothing. Leave the repo owner an admin bypass for emergencies, and record the ruleset and its required checks in CLAUDE.md (and in `docs/maintaining.md` with the `docs` step).
 
-## 7. Finish
+## 10. Finish
 
 Open the PR, then run `/dev-workflow:review-pr <N>` (the CLAUDE.md and workflow changes are not docs-only). Summarize what was set up, what was skipped and why, and anything the user must still do themselves (for example enabling GitHub Pages, adding secrets, or installing the plugins in other clones).
