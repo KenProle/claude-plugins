@@ -20,7 +20,7 @@ Run `gh pr view <N> --json number,title,body,headRefName,headRefOid,baseRefName,
 
 ## 2. Run the reviewers in fresh agents
 
-Each reviewer runs in its **own new agent**, never in the session that wrote the change, so it reviews with fresh eyes. Start them in parallel in one message. Every brief says:
+Each reviewer runs in its **own new agent**, never in the session that wrote the change, so it reviews with fresh eyes. Start them in parallel in one message. Start every reviewer on Opus (`model: "opus"` on the Agent call), whatever model the current session or builds use: reviews are short, and catching a subtle problem is the point. Every brief says:
 
 - Review PR #<N> (`<headRefOid>`) only. Read the change with `gh pr diff <N>` and files with `git show <headRefOid>:<path>` (after `git fetch origin pull/<N>/head` if needed).
 - **Never check out, switch, reset or stash in the main checkout**, and make no edits, commits, pushes or PR comments. Return the findings as text.
