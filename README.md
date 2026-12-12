@@ -42,7 +42,7 @@ claude plugin install sec-context@kenprole-plugins
 @C:/Work/Code/claude-plugins/user/CLAUDE.md
 ```
 
-Rules a project's other contributors must follow go in that project's own CLAUDE.md instead; `new-project` copies them from [`templates/claude-md-sections.md`](plugins/dev-workflow/skills/new-project/templates/claude-md-sections.md) and marks the copy with the template version and date. Its other templates (the `docs/` tree, the PR template and the OpenSpec config) are in the same [`templates/`](plugins/dev-workflow/skills/new-project/templates) folder.
+Rules a project's other contributors must follow go in that project's own CLAUDE.md instead; `new-project` copies them from [`templates/claude-md-sections.md`](plugins/dev-workflow/skills/new-project/templates/claude-md-sections.md) and marks the copy with the template version and date. CLAUDE.md keeps only what every session needs; rules for certain files go in path-scoped `.claude/rules/` files (templates in `templates/rules/`). new-project's other templates (the `docs/` tree, the PR template and the OpenSpec config) are in the same [`templates/`](plugins/dev-workflow/skills/new-project/templates) folder.
 
 ## License
 

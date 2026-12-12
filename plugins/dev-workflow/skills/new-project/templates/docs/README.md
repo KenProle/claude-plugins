@@ -15,6 +15,7 @@ Where each kind of knowledge lives. Every kind has one home; link to it rather t
 | Releasing, migrations, repository settings, owner-only commands | [`maintaining.md`](maintaining.md) | the procedure or settings change |
 | What went wrong and what we changed | [`postmortems/`](postmortems/) | after an incident |
 | How to work in this repository (every session) | `CLAUDE.md` | rarely |
+| Rules for certain files (load when a matching file is read or edited) | `.claude/rules/<topic>.md` | the rule changes |
 | Backlog and ideas | GitHub issues | continuously |
 
 ## Planning flow

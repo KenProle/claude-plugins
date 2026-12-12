@@ -27,11 +27,16 @@ Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, prese
 
 Unless the repository has no commits yet, create a branch (`setup-dev-workflow`) from an up-to-date default branch. Everything below lands in one PR, reviewed with `/dev-workflow:review-pr` like any other. Ask before each commit and push.
 
-## 2. CLAUDE.md sections (`claude-md`)
+## 2. CLAUDE.md and rules files (`claude-md`)
+
+CLAUDE.md loads in every session, so it keeps only what every session needs. Rules that matter only when certain files are touched go in path-scoped `.claude/rules/<topic>.md` files, which load when Claude reads or edits a matching file (a `paths:` list of globs in YAML frontmatter; a rule without `paths` loads every session). Procedures and settings go in `docs/` (the `docs` step).
 
 - If there is no CLAUDE.md, write one first the way `/init` would (what the project is, commands, architecture), from the survey; keep it to facts an agent can't easily derive.
+- If CLAUDE.md already exists, sort each of its lines with these questions, first yes wins, and show the user the result before moving anything: (1) can a linter or CI check it? then make that the check and drop the line; (2) is it true only for one change? then it's an issue; (3) does every session need it? it stays; (4) does it matter only for some files? a path-scoped rule; (5) only for some tasks? `docs/` with a one-line pointer. No yes: delete it. Delete generic advice, duplicates, and lines the code contradicts first. Keep agent rules and owner-only commands apart.
 - Add the sections from `templates/claude-md-sections.md` (in this skill's folder), filled in for this project: every `{{…}}` replaced with real values (`{{PLUGIN_VERSION}}` is the `version` in this plugin's `plugin.json`, `{{DATE}}` is today), and parts that don't apply removed rather than left vague. Use the stack's real tools: for example `go mod graph` / `govulncheck` / pkg.go.dev for Go, `npm ls --all` / `npm audit` / npmjs.com for npm, `pip install` into a scratch venv and `pip show` / `pip-audit` / PyPI for Python. Check that any tool you name exists for this stack; don't name one from memory without checking it.
 - If CLAUDE.md already has rules on any of these topics, merge them: keep the project's stricter or more specific rules, and show the user each conflict instead of silently replacing it.
+- Copy the rule files from `templates/rules/` to `.claude/rules/`, filled in the same way: `dependencies.md` always (with `paths` for this stack's manifest and lock files, workflows, Dependabot config, `.claude/settings.json` and, with OpenSpec, a change's `design.md`), `openspec.md` with the `openspec` step, `database.md` with the `migrations` step. Each rule that a check enforces ends with an "Enforced by:" line naming it. Because a path-scoped rule loads only once a matching file is touched, CLAUDE.md keeps a short summary of each rule that also matters while planning (the dependency policy, the database rules).
+- Check the result against the current Claude Code docs for rules files (https://code.claude.com/docs/en/memory) if anything there looks different from the above.
 - Fill "Security-sensitive areas" from the actual code (files that run subprocesses, build paths from input, handle credentials, parse untrusted input). If there's nothing yet, say "None yet; add areas here as they appear."
 
 ## 3. Plugins (`plugins`)
@@ -56,7 +61,7 @@ Add `"trim-reaper@kenprole-plugins": true` only if the user wants it (ask; it su
 
 ## 4. OpenSpec (`openspec`)
 
-- Look up the latest OpenSpec release live (npm `@fission-ai/openspec`, and its GitHub releases); never use a version from memory. Pin that exact version in CLAUDE.md, and follow the dependency policy when choosing it (recent-release scrutiny, advisories).
+- Look up the latest OpenSpec release live (npm `@fission-ai/openspec`, and its GitHub releases); never use a version from memory. Pin that exact version in `.claude/rules/openspec.md` and CI (and `docs/maintaining.md` with the `docs` step), and follow the dependency policy when choosing it (recent-release scrutiny, advisories).
 - Check `openspec init --help` for the current options, then run it for Claude Code in the repository root. Turn telemetry off if it isn't already (`openspec config set telemetry.enabled false`).
 - Replace the generated `openspec/config.yaml` with `templates/openspec-config.yaml`, filled in: the project name, a one-line description, and only constraints the code can't tell an agent (who the users are, what must never be claimed or done, external services allowed). Drop the ADR and spec-index rules if the `docs` step isn't set up.
 - Add `openspec validate --all --strict` to CI if CI exists.
@@ -75,9 +80,9 @@ Copy `templates/docs/` to `docs/`, filled in for this project (`{{PROJECT_NAME}}
 
 Only if the project has a database with migrations. The goal is that schema reaches production before, or together with, the code that needs it, without a person remembering a command.
 
-- Add the "Database migrations" section from `templates/claude-md-sections.md` to CLAUDE.md, filled with the stack's real commands (check each with `--help`; don't name a flag from memory).
+- Add `templates/rules/database.md` as `.claude/rules/database.md` and the short "Database" section from `templates/claude-md-sections.md` to CLAUDE.md, filled with the stack's real commands (check each with `--help`; don't name a flag from memory).
 - If the hosting platform doesn't already apply migrations on deploy, propose a workflow that applies them on merge to the default branch: a job in a `production` environment that only the default branch may use (and an `if: github.ref == 'refs/heads/<default>'` guard, since manual dispatch can pick any branch), `concurrency` with `cancel-in-progress: false`, `permissions: contents: read`, a dry run before the real run, the database secret set only on the steps that need it (not on dependency installs), and actions pinned by SHA like the other workflows. Check how the runner reaches the database (for example GitHub's hosted runners have no IPv6, so an IPv6-only host needs a pooler or IPv4 address). The user creates the environment and adds the secret; give them the exact steps.
-- Find out whether the app deploys only after migrations succeed or at the same time, and fill the CLAUDE.md section to match. If the app can go live first, additive migrations protect the version already live, but new code still needs its schema in production first: keep the rule that such code merges in a later PR than its migration (or tolerates the missing schema), and say so in the PR. Prefer making the deploy wait for the migration where the platform allows it.
+- Find out whether the app deploys only after migrations succeed or at the same time, and fill the rule and the CLAUDE.md summary to match. If the app can go live first, additive migrations protect the version already live, but new code still needs its schema in production first: keep the rule that such code merges in a later PR than its migration (or tolerates the missing schema), and say so in the PR. Prefer making the deploy wait for the migration where the platform allows it.
 
 ## 7. Pull request template (`pr-template`)
 
@@ -97,7 +102,7 @@ If the project has third-party dependencies, add `.github/workflows/vulncheck.ym
 These change the repository on GitHub, so show the exact settings and ask before each `gh api` call.
 
 - Merge settings: squash merge only (title and body from the PR), delete head branches on merge, allow auto-merge.
-- A ruleset on the default branch requiring a pull request and the CI jobs by their exact names. Rulesets aren't enforced on private repositories on GitHub Free; if that's the case, say so instead of creating one that does nothing. Leave the repo owner an admin bypass for emergencies, and record the ruleset and its required checks in CLAUDE.md (and in `docs/maintaining.md` with the `docs` step).
+- A ruleset on the default branch requiring a pull request and the CI jobs by their exact names. Rulesets aren't enforced on private repositories on GitHub Free; if that's the case, say so instead of creating one that does nothing. Leave the repo owner an admin bypass for emergencies, and record the ruleset and its required checks in `docs/maintaining.md` (in CLAUDE.md without the `docs` step).
 
 ## 10. Finish
 

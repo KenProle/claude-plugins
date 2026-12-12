@@ -6,7 +6,7 @@ context: |
   Project: {{PROJECT_NAME}}, {{ONE_LINE_DESCRIPTION}}.
   {{PROJECT_CONSTRAINTS}}
   - Dependencies: no new third-party dependency without a justification in design.md, and
-    every addition or upgrade follows the "Third-party dependencies" policy in CLAUDE.md.
+    every addition or upgrade follows the dependency policy in .claude/rules/dependencies.md.
   - Development happens on Windows; commands and paths in tasks must work there.
 
 rules:
