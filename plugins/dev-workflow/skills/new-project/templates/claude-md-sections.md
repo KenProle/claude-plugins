@@ -8,7 +8,7 @@
 
 ## Where things are
 
-<!-- Keep only with the docs step or any .claude/rules/ file. -->
+<!-- Keep the docs/ sentence only with the `docs` step; the .claude/rules/ sentence always. -->
 
 [`docs/README.md`](docs/README.md) maps the docs: {{specs in `openspec/specs/` (what the project does), }}decision records in `docs/adr/` (why), `docs/glossary.md` (the words), `docs/maintaining.md` (releases, migrations, repository settings), `docs/postmortems/`. Rules for certain files load from `.claude/rules/` when you read or edit matching files: {{RULES_LIST}}.
 
@@ -22,7 +22,7 @@
 
 ## Planning and decisions
 
-<!-- Keep only if the project has the docs/ tree from new-project's `docs` step; without OpenSpec, drop the OpenSpec parts. -->
+<!-- Keep the OpenSpec bullet whenever the project uses OpenSpec, and the docs/ and ADR parts only with the `docs` step; drop the section if neither applies. -->
 
 - Features are specified before they're built, with OpenSpec (`/opsx:explore`, `/opsx:propose`, `/opsx:apply`, `/opsx:archive`; rules in `.claude/rules/openspec.md`). The backlog is GitHub issues.
 - New or changed behaviour, schema or access rules, a new external service, a dependency that shapes the design, and anything touching sign-in or secrets need an OpenSpec change; a small library justified in the PR description (see the dependency policy), bug fixes that restore specified behaviour, copy, docs and Dependabot bumps need only a PR.
@@ -30,12 +30,13 @@
 
 ## Pull requests and reviews
 
-<!-- Synced from KenProle/claude-plugins dev-workflow {{PLUGIN_VERSION}} template on {{DATE}}. Compare with the template before changing these rules. Repository settings (ruleset, required CI jobs) are in docs/maintaining.md. -->
+<!-- Synced from KenProle/claude-plugins dev-workflow {{PLUGIN_VERSION}} template on {{DATE}}. Compare with the template before changing these rules. -->
 
 - Changes go through pull requests, so each one is documented: work on a branch, open a PR whose description says what changed and why (link the OpenSpec change if there is one), and let CI pass{{CI_JOBS_POINTER}}. Never commit straight to `{{DEFAULT_BRANCH}}`.
 - Before merging, run `/dev-workflow:review-pr <N>`. It runs `/code-review`, `/security-review` and `/sec-context:review` on the PR in fresh agents (not the session that wrote the change) and records what each found, or that it found nothing, as PR comments. Fix each real finding or note in the PR why it's deferred; deferring needs the repo owner's agreement. Re-review after fixes that touch the security-sensitive areas below. A docs-only PR can skip both security reviews but not the code review.
 - The plugins come from the `kenprole-plugins` marketplace, which `.claude/settings.json` enables for this project; install them once per clone with `claude plugin install dev-workflow@kenprole-plugins --scope project` (and the same for `sec-context`{{TRIM_REAPER_INSTALL}}).
 - Merge with squash so `{{DEFAULT_BRANCH}}` keeps one commit per change. The PR title and body become the commit, so write the title like the existing history and update both when review fixes change what the PR does. Bring a branch up to date by merging `{{DEFAULT_BRANCH}}` into it, not by rebasing and force-pushing.
+- (if a ruleset is set up) `{{DEFAULT_BRANCH}}` is protected by a ruleset that requires a pull request and the CI jobs named {{REQUIRED_CHECKS}}. Renaming a job means updating the ruleset too{{, see `docs/maintaining.md` (with the docs step)}}.
 
 Before writing or changing any code that falls under `/sec-context:guide`'s description, load it for that topic first. This applies everywhere in the project, not only in the areas below. Its description is the full list; common cases are parsing untrusted input, subprocesses, file paths, credentials and tokens, HTML, endpoints, headers and dependencies. Without the plugin, say so and carry on.
 

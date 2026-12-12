@@ -16,7 +16,8 @@ Personal working rules for every project on this machine. `~/.claude/CLAUDE.md` 
 1. Explore first for anything non-trivial (`/opsx:explore` where the project uses OpenSpec), grounded in real data, with a hand-run cross-check where numbers matter. Record decisions in the repo so they survive a cleared session.
 2. Plan on the stronger model (`/opsx:propose`), present it, and wait for my approval.
 3. Build in a **local** worktree session on Sonnet (`claude-sonnet-5-5`), not in the cloud unless I ask. Small, well-scoped bugs can go to Sonnet subagents in worktrees; design and hard debugging stay on the stronger model.
-4. Review on the stronger model (Opus) before archiving or merging; code reviews, `/dev-workflow:review-pr` reviewers and security checks always run on Opus, while builds stay on Sonnet: read the core logic, run the tests, and actually perform the UI or end-to-end checks the tasks list.
+4. Review on the stronger model (Opus) before archiving or merging: read the core logic, run the tests, and actually perform the UI or end-to-end checks the tasks list.
+- Code reviews (including the `/dev-workflow:review-pr` reviewers) and security checks always run on Opus; builds stay on Sonnet.
 - Don't trust a session's "done" or a ticked task without checking the code, CI and the running app yourself. When reporting counts (tasks, scenarios, findings), count them rather than estimate.
 - Don't make or offer UI mockups before a build; raise layout questions in text and check layout in the running app during review.
 

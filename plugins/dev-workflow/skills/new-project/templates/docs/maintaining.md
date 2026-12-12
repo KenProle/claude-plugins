@@ -1,9 +1,9 @@
 <!-- Template for /dev-workflow:new-project. Keep only the sections that apply, filled in
-     from the real setup. Agent rules go in CLAUDE.md; this file is procedure and settings. -->
+     from the real setup. Agent rules go in CLAUDE.md and .claude/rules/; this file is procedure and settings. -->
 
 # Maintaining {{PROJECT_NAME}}
 
-Procedures and settings that matter only some of the time. Rules every session needs are in `CLAUDE.md`.
+Procedures and settings that matter only some of the time. Rules every session needs are in `CLAUDE.md`; rules for certain files are in `.claude/rules/`.
 
 ## Releasing
 
@@ -29,6 +29,7 @@ These touch production. Only the repository owner runs them, never an agent.
 - Merge: squash only, head branches deleted on merge.
 - Ruleset on `{{DEFAULT_BRANCH}}`: pull request required, CI jobs {{REQUIRED_CHECKS}} required. Renaming a job means updating the ruleset. The owner has an admin bypass for emergencies only.
 - Environments: {{e.g. `production`, limited to the default branch, holding the deploy and database secrets}}.
+- (with OpenSpec) The OpenSpec CLI is pinned to {{OPENSPEC_VERSION}} in `.claude/rules/openspec.md` and CI. To upgrade: install the new version, bump both pins, then run `openspec update` to regenerate the skills.
 - Dependabot keeps GitHub Action pins current (`.github/dependabot.yml`).
 - The daily vulnerability check is a scheduled workflow; GitHub disables schedules after 60 days without repository activity. Re-enable it in the Actions tab if that happens.
 
