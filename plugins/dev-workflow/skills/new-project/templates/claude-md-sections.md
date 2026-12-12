@@ -20,6 +20,24 @@ Security-sensitive areas to review closely:
      authentication, sessions and secrets; parsing of untrusted input; network calls to
      user-chosen hosts; install scripts that run with elevated rights. Name the real files. -->
 
+## Planning and docs
+
+<!-- Keep only if the project has the docs/ tree from new-project's `docs` step. -->
+
+[`docs/README.md`](docs/README.md) says where each kind of knowledge lives and holds the planning flow: issues are the backlog, OpenSpec changes are planned work, `openspec/specs/` is current behaviour, `docs/adr/` records why. New or changed behaviour, schema or access rules, a new dependency or external service, and anything touching sign-in or secrets need an OpenSpec change; bug fixes that restore specified behaviour, copy, docs and Dependabot bumps need only a PR. A change that makes a lasting decision links or adds an ADR, and a change to behaviour or procedure updates the matching doc in the same PR.
+
+## Database migrations
+
+<!-- Keep only if the project has a database with migrations. Synced from KenProle/claude-plugins dev-workflow {{PLUGIN_VERSION}} template on {{DATE}}. -->
+
+These rules are for everyone, agents included. The owner's commands for production are in [`docs/maintaining.md`](docs/maintaining.md); keep the two apart, so a rule for agents never reads as a ban on the owner, or an owner command as something an agent may run.
+
+- Migrations live in `{{MIGRATIONS_DIR}}`. Create one with `{{NEW_MIGRATION_COMMAND}}`, apply them all to the local database from scratch with `{{RESET_COMMAND}}`, and test with `{{DB_TEST_COMMAND}}`.
+- Never edit a migration that has reached production; add a new one.
+- (if migrations auto-apply on merge) Merging to `{{DEFAULT_BRANCH}}` applies new migrations to production through `{{MIGRATE_WORKFLOW}}`. The app deploys at the same time and may go live first.
+- So every migration is additive and compatible with the previous app version: add tables and columns, never drop or rename them in the same change; remove them in a later PR once no deployed code uses them. Schema must reach production before the code that needs it is live.
+- Agents never run commands against the production database (`{{REMOTE_COMMAND_FLAGS}}`), including tests that would write to it. Only the workflow and the repo owner do.
+
 ## Third-party dependencies
 
 <!-- Synced from KenProle/claude-plugins dev-workflow {{PLUGIN_VERSION}} template on {{DATE}}. -->

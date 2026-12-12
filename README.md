@@ -4,7 +4,7 @@ Ken Prole's Claude Code plugin marketplace (`kenprole-plugins`) and personal wor
 
 | Plugin | What it does | Source |
 |---|---|---|
-| `dev-workflow` | `/dev-workflow:review-pr <N>` reviews a pull request with `/code-review`, `/security-review` and `/sec-context:review` in fresh agents and records the findings on the PR. `/dev-workflow:new-project` sets up a repository with the PR-and-review workflow, dependency policy, OpenSpec, these plugins, a daily vulnerability check and GitHub merge settings, adapted to its stack. | [`plugins/dev-workflow`](plugins/dev-workflow) |
+| `dev-workflow` | `/dev-workflow:review-pr <N>` reviews a pull request with `/code-review`, `/security-review` and `/sec-context:review` in fresh agents and records the findings on the PR. `/dev-workflow:new-project` sets up a repository with the PR-and-review workflow, dependency policy, OpenSpec, a `docs/` tree with decision records (ADRs), a glossary and a maintaining guide, additive-only database migrations applied on merge, a PR template, these plugins, a daily vulnerability check and GitHub merge settings, adapted to its stack. | [`plugins/dev-workflow`](plugins/dev-workflow) |
 | `sec-context` | Security review and secure-coding guidance against the sec-context AI code security anti-patterns. | [KenProle/sec-context](https://github.com/KenProle/sec-context) |
 | `trim-reaper` | Dependency-reduction passes that preserve behavior, security and compatibility. | [KenProle/trim-reaper](https://github.com/KenProle/trim-reaper) |
 
@@ -42,7 +42,7 @@ claude plugin install sec-context@kenprole-plugins
 @C:/Work/Code/claude-plugins/user/CLAUDE.md
 ```
 
-Rules a project's other contributors must follow go in that project's own CLAUDE.md instead; `new-project` copies them from [`templates/claude-md-sections.md`](plugins/dev-workflow/skills/new-project/templates/claude-md-sections.md) and marks the copy with the template version and date.
+Rules a project's other contributors must follow go in that project's own CLAUDE.md instead; `new-project` copies them from [`templates/claude-md-sections.md`](plugins/dev-workflow/skills/new-project/templates/claude-md-sections.md) and marks the copy with the template version and date. Its other templates (the `docs/` tree, the PR template and the OpenSpec config) are in the same [`templates/`](plugins/dev-workflow/skills/new-project/templates) folder.
 
 ## License
 

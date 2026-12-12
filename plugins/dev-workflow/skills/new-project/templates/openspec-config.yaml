@@ -13,6 +13,7 @@ rules:
   proposal:
     - State what is out of scope.
     - Record each decision made with the user, and the rejected alternatives.
+    - Link the ADR in docs/adr/ for any lasting decision this change relies on or makes.
   specs:
     - Every requirement uses SHALL and has at least one testable scenario.
     - Ground examples in real data rather than invented values.
@@ -33,6 +34,9 @@ rules:
       and ADD a replacement under a new ID.
   design:
     - Justify any new dependency, or state that none are added.
+    - >-
+      A decision a later reader would question, the reversal of an earlier decision, or a rule
+      that outlives this change gets an ADR in docs/adr/ (new or existing), linked from here.
   tasks:
     - Each task names, by ID, the requirements it implements and the test that proves it.
     - End with a verification task that exercises the feature in the running app.
@@ -45,3 +49,4 @@ operations:
   archive:
     guidance:
       - Before archiving, confirm CI passed on the commit that implements the change.
+      - A new capability gets its row in the spec index in docs/README.md, and any ADR the design names exists.
