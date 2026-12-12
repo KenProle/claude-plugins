@@ -13,7 +13,7 @@ Procedures and settings that matter only some of the time. Rules every session n
 
 - Merging a migration to `{{DEFAULT_BRANCH}}` applies it to production through `{{MIGRATE_WORKFLOW}}` (job `{{MIGRATE_JOB}}`), using the `production` environment's secret `{{DB_SECRET}}`. The environment allows only `{{DEFAULT_BRANCH}}`.
 - After a migration merges, check that run is green; re-run it from the Actions tab if it failed.
-- The app may deploy before the migration finishes, so every migration is additive and works with the previous app version (see CLAUDE.md).
+- {{Whether the app deploys after the migration run or at the same time.}} Migrations are additive, and when the app can go live first, code that needs new schema merges only after its migration is in production (see CLAUDE.md).
 
 ### Owner-only commands
 

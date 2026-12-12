@@ -11,11 +11,12 @@ OpenSpec change: <!-- link, or "none: bug fix / docs / dependency bump" -->
 
 - [ ] CI passes
 - [ ] `/dev-workflow:review-pr` run, and each finding fixed or deferred with a reason
-- [ ] Docs updated where behaviour, a procedure or a convention changed (`docs/`, glossary, spec index), and an ADR linked or added for a lasting decision
+- [ ] (with a docs/ tree) Docs updated where behaviour, a procedure or a convention changed (`docs/`, glossary, spec index), and an ADR linked or added for a lasting decision
 
 ## Database (delete if no migration)
 
 - [ ] The migration is additive: it adds, and drops or renames nothing (removals go in a later PR, once no deployed code uses them)
-- [ ] The previous app version still works against the new schema, since the app can go live before the migration finishes
+- [ ] The app version already live still works against the new schema
+- [ ] No code in this PR needs schema that isn't in production yet, unless deploys wait for migrations (otherwise the migration ships in an earlier PR)
 - [ ] An already-applied migration is not edited
 - [ ] Access rules (for example row-level security) and their tests cover any new table or column

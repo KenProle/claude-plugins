@@ -4,4 +4,4 @@ The words the specs, code and conversations use, with one meaning each. Add a te
 
 | Term | Meaning |
 |---|---|
-| {{TERM}} | {{MEANING}} |
+| {{TERM, or "None yet"}} | {{MEANING}} |

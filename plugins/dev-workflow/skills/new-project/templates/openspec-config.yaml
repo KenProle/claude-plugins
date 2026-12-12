@@ -49,4 +49,4 @@ operations:
   archive:
     guidance:
       - Before archiving, confirm CI passed on the commit that implements the change.
-      - A new capability gets its row in the spec index in docs/README.md, and any ADR the design names exists.
+      - A new capability gets its row in the spec index in docs/README.md (replacing a "None yet" row), and any ADR the design names exists.

@@ -27,8 +27,8 @@ Where each kind of knowledge lives. Every kind has one home; link to it rather t
 
 ## Spec index
 
-One row per capability. A change that adds a capability adds its row when it is archived.
+One row per capability. A change that adds a capability adds its row when it is archived, replacing the "None yet" row.
 
 | Capability | ID prefix | Purpose |
 |---|---|---|
-| {{none yet}} | | |
+| None yet | | |
