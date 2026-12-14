@@ -1,7 +1,9 @@
 ---
 name: incremental-implementation
-description: Delivers changes incrementally in thin, verifiable slices. Use when implementing any feature or change that touches more than one file, or when picking up the next task from a plan. Use when rolling a change out behind a feature flag, when you're about to write a large amount of code at once, or when a task feels too big to land in one step.
+description: Delivers changes incrementally in thin, verifiable slices. Use when implementing a feature or behaviour change that spans several files or layers (for example schema, data access and UI), or when picking up the next task from a plan. Use when rolling a change out behind a feature flag, when you're about to write a large amount of code at once, or when a task feels too big to land in one step. Not for single-file fixes, docs, config, copy or styling tweaks.
 ---
+
+> Adapted from addyosmani/agent-skills at 57d90c8 (MIT). See ../../NOTICE.md for what changed.
 
 # Incremental Implementation
 
@@ -38,7 +40,7 @@ For each slice:
 1. **Implement** the smallest complete piece of functionality
 2. **Test** — run the test suite (or write a test if none exists)
 3. **Verify** — confirm the slice works as expected (tests pass, build succeeds, manual check)
-4. **Commit** -- save your progress with a descriptive message (see `git-workflow-and-versioning` for atomic commit guidance)
+4. **Commit** -- save your progress with a descriptive message
 5. **Move to the next slice** — carry forward, don't restart
 
 ## Slicing Strategies
@@ -159,6 +161,8 @@ if (ENABLE_TASK_SHARING) {
 
 This lets you merge small increments to the main branch without exposing incomplete work.
 
+In browser code, a flag is compiled into the public bundle (for example any `VITE_` variable in a Vite app): it hides unfinished UI, but anyone can read or flip it. Never use a flag to guard data, permissions or secrets; those checks stay on the server or in the database.
+
 ### Rule 4: Safe Defaults
 
 New code should default to safe, conservative behavior:
@@ -177,7 +181,7 @@ Each increment should be independently revertable:
 
 - Additive changes (new files, new functions) are easy to revert
 - Modifications to existing code should be minimal and focused
-- Database migrations should have corresponding rollback migrations
+- Database migrations fix forward: keep them additive and compatible with the previous app version, and correct a bad migration with a new one rather than a down migration
 - Avoid deleting something in one commit and replacing it in the same commit — separate them
 
 ## Working with Agents
@@ -203,7 +207,7 @@ After each increment, verify with the repository's own commands (see the test-dr
 - [ ] The change does one thing and does it completely
 - [ ] All existing tests still pass (the repository's test command: `npm test`, `./gradlew test`, `pytest`, ...)
 - [ ] The build succeeds (the repository's build command)
-- [ ] Type checking passes, where the stack has one (`npx tsc --noEmit`, `mypy`, ...)
+- [ ] Type checking passes, where the stack has one (the repository's type-check command: `tsc --noEmit`, `mypy`, ...)
 - [ ] Linting passes (the repository's lint command)
 - [ ] The new functionality works as expected
 - [ ] The change is committed with a descriptive message

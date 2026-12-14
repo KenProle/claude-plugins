@@ -3,6 +3,8 @@ name: frontend-ui-engineering
 description: Builds production-quality, accessible, responsive user-facing UIs. Use when building or modifying interfaces and pages, creating components, implementing layouts, meeting WCAG accessibility requirements, managing state, or when the output needs to look and feel production-quality rather than AI-generated.
 ---
 
+> Adapted from addyosmani/agent-skills at 57d90c8 (MIT). See ../../NOTICE.md for what changed.
+
 # Frontend UI Engineering
 
 ## Overview
@@ -32,7 +34,6 @@ src/components/
   TaskList/
     TaskList.tsx          # Component implementation
     TaskList.test.tsx     # Tests
-    TaskList.stories.tsx  # Storybook stories (if using)
     use-task-list.ts      # Custom hook (if complex state)
     types.ts              # Component-specific types (if needed)
 ```
@@ -67,9 +68,9 @@ src/components/
 // Good: Does one thing
 export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
   return (
-    <li className="flex items-center gap-3 p-3">
+    <li>
       <Checkbox checked={task.done} onChange={() => onToggle(task.id)} />
-      <span className={task.done ? 'line-through text-muted' : ''}>{task.title}</span>
+      <span className={task.done ? 'task-done' : undefined}>{task.title}</span>
       <Button variant="ghost" size="sm" onClick={() => onDelete(task.id)}>
         <TrashIcon />
       </Button>
@@ -95,7 +96,7 @@ export function TaskListContainer() {
 // Presentation: handles rendering
 export function TaskList({ tasks, onToggle, onDelete }: { tasks: Task[] } & Pick<TaskItemProps, 'onToggle' | 'onDelete'>) {
   return (
-    <ul role="list" className="divide-y">
+    <ul role="list">
       {tasks.map(task => <TaskItem key={task.id} task={task} onToggle={onToggle} onDelete={onDelete} />)}
     </ul>
   );
@@ -243,11 +244,11 @@ function Dialog({ isOpen, onClose }: DialogProps) {
 function TaskList({ tasks, onCreateTask }: { tasks: Task[]; onCreateTask: () => void }) {
   if (tasks.length === 0) {
     return (
-      <div role="status" className="text-center py-12">
-        <TasksEmptyIcon className="mx-auto h-12 w-12 text-muted" />
-        <h3 className="mt-2 text-sm font-medium">No tasks</h3>
-        <p className="mt-1 text-sm text-muted">Get started by creating a new task.</p>
-        <Button className="mt-4" onClick={onCreateTask}>Create Task</Button>
+      <div role="status">
+        <TasksEmptyIcon />
+        <h3>No tasks</h3>
+        <p>Get started by creating a new task.</p>
+        <Button onClick={onCreateTask}>Create Task</Button>
       </div>
     );
   }
@@ -258,17 +259,7 @@ function TaskList({ tasks, onCreateTask }: { tasks: Task[]; onCreateTask: () => 
 
 ## Responsive Design
 
-Design for mobile first, then expand:
-
-```tsx
-// Tailwind: mobile-first responsive
-<div className="
-  grid grid-cols-1      /* Mobile: single column */
-  sm:grid-cols-2        /* Small: 2 columns */
-  lg:grid-cols-3        /* Large: 3 columns */
-  gap-4
-">
-```
+Design for mobile first, then expand.
 
 Test at these breakpoints: 320px, 768px, 1024px, 1440px.
 
@@ -278,34 +269,12 @@ Test at these breakpoints: 320px, 768px, 1024px, 1440px.
 // Skeleton loading (not spinners for content)
 function TaskListSkeleton() {
   return (
-    <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading tasks">
+    <div role="status" aria-busy="true" aria-label="Loading tasks">
       {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="h-12 bg-muted animate-pulse rounded" />
+        <div key={i} className="skeleton-row" />
       ))}
     </div>
   );
-}
-
-// Optimistic updates for perceived speed
-function useToggleTask() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: toggleTask,
-    onMutate: async (taskId) => {
-      await queryClient.cancelQueries({ queryKey: ['tasks'] });
-      const previous = queryClient.getQueryData(['tasks']);
-
-      queryClient.setQueryData(['tasks'], (old: Task[]) =>
-        old.map(t => t.id === taskId ? { ...t, done: !t.done } : t)
-      );
-
-      return { previous };
-    },
-    onError: (_err, _taskId, context) => {
-      queryClient.setQueryData(['tasks'], context?.previous);
-    },
-  });
 }
 ```
 
@@ -343,4 +312,4 @@ After building UI, check what you can with the project's own tooling, and review
 - [ ] Loading, empty, error, success, and permission states handled when applicable
 - [ ] Follows the project's design system (spacing, colors, typography)
 - [ ] The rendered result passes a final UI-specific finish-gate review
-- [ ] No accessibility warnings in dev tools or axe-core
+- [ ] No accessibility warnings in dev tools or the project's own accessibility checks

@@ -190,18 +190,7 @@ For a shared cache, the same idea needs a distributed lock, or `stale-while-reva
 2. **Identify slow interactions** — open DevTools → Performance panel → record while interacting; look for long tasks triggered by clicks/keystrokes
 3. **Test on mid-range Android** — INP issues often only surface on slower hardware; use a real device or DevTools CPU throttling (4×–6× slowdown)
 
-```bash
-# Lighthouse CLI
-npx lighthouse http://localhost:3000 --output json --output-path ./report.json
-
-# Bundle analysis
-npx webpack-bundle-analyzer stats.json
-# or for Vite:
-npx vite-bundle-visualizer
-
-# Check bundle size
-npx bundlesize
-```
+Use the project's existing tooling for these measurements: Lighthouse in the browser's DevTools, and the sizes the build already reports. If a new tool is needed (Lighthouse CLI, a bundle analyzer, a bundle-size checker), follow the project's dependency policy and ask the owner first.
 
 ```javascript
 // Web Vitals in code

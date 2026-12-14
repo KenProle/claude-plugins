@@ -3,6 +3,8 @@ name: deprecation-and-migration
 description: Manages deprecation and migration. Use when removing old systems, APIs, or features. Use when migrating users from one implementation to another. Use when migrating a database schema in production, such as renaming or dropping a column without downtime (expand/contract). Use when deciding whether to maintain or sunset existing code.
 ---
 
+> Adapted from addyosmani/agent-skills at 57d90c8 (MIT). See ../../NOTICE.md for what changed.
+
 # Deprecation and Migration
 
 ## Overview
@@ -88,7 +90,7 @@ Don't deprecate without a working alternative. The replacement must:
 ### Migration Guide
 1. Replace `import { client } from 'old-service'` with `import { client } from 'new-service'`
 2. Update configuration (see examples below)
-3. Run the migration verification script: `npx migrate-check`
+3. Run your tests to verify the switch
 ```
 
 ### Step 3: Migrate Incrementally
@@ -189,9 +191,9 @@ Each step is independently deployable and reversible: if step 4 misbehaves, roll
 
 **Rules:**
 - **Additive first, destructive last and alone.** Adds (new nullable column, new table, new index) are safe in any deploy; drops and renames get their own deploy *after* no code references the old shape.
-- **Every migration has a tested down path.** A migration you can't reverse is a deploy you can't roll back. Write and run the `down` before merging.
+- **No down migrations: fix forward.** A shipped migration is never reversed; a mistake is corrected by a new migration. Keep every migration compatible with the previous app version, so rolling back a bad release means reverting the app, not the schema.
 - **Backfill in batches, off the hot path.** A single `UPDATE` over millions of rows locks the table; chunk it and throttle.
-- **Build large indexes without blocking writes** (e.g. Postgres `CREATE INDEX CONCURRENTLY`).
+- **Build large indexes without blocking writes** (e.g. Postgres `CREATE INDEX CONCURRENTLY`). `CONCURRENTLY` cannot run inside a transaction block, and many migration runners wrap each migration in one: check how your runner applies migrations and give the index its own migration that runs outside a transaction, or the migration fails.
 - **Decouple from code by feature flag** when the cutover is risky, exactly as in the Feature Flag Migration pattern above.
 
 ## Zombie Code
@@ -218,7 +220,7 @@ Zombie code is code that nobody owns but everybody depends on. It's not actively
 | "We can maintain both systems indefinitely" | Two systems doing the same thing is double the maintenance, testing, documentation, and onboarding cost. |
 | "Just rename the column, it's one line" | During the rollout, old and new code run together — one will query a column that no longer exists. Expand/contract, never rename in place. |
 | "I'll add the column and drop the old one in the same migration" | That couples a safe add to a destructive drop. Drops get their own deploy, after no code references the old shape. |
-| "We'll write the rollback if we need it" | A migration with no down path is a deploy you can't reverse. Write and run the `down` before merging. |
+| "We can always roll the migration back" | Shipped migrations are not rolled back; you fix forward with a new migration. What makes a release reversible is a migration the previous app version still works with, so reverting the app is enough. |
 
 ## Red Flags
 
@@ -229,9 +231,9 @@ Zombie code is code that nobody owns but everybody depends on. It's not actively
 - New features added to a deprecated system (invest in the replacement instead)
 - Deprecation without measuring current usage
 - Removing code without verifying zero active consumers
-- A schema change and the code that depends on it shipped in the same deploy
+- A schema change and the code that depends on it shipped in the same deploy, when the deploy does not wait for the migration to be applied before the new code goes live (same deploy is fine only when it does)
 - A column renamed or dropped in place rather than via expand/contract
-- A migration merged with no tested down path, or a backfill that locks the table
+- A migration the previous app version cannot run against (so reverting the app no longer rolls back), or a backfill that locks the table
 
 ## Verification
 
@@ -248,5 +250,5 @@ After a database schema migration:
 
 - [ ] The change ships in additive phases (expand → backfill → contract), not a single in-place edit
 - [ ] Old and new code are both valid against the schema at every deploy step
-- [ ] Each migration has a tested down path; backfills run in throttled batches
+- [ ] No down migrations: each migration fixes forward and stays compatible with the previous app version; backfills run in throttled batches
 - [ ] Destructive steps (drop/rename) ship in their own deploy after no code references the old shape

@@ -1,7 +1,9 @@
 ---
 name: debugging-and-error-recovery
-description: Guides systematic root-cause debugging. Use when tests fail, builds break, something that worked yesterday broke, behavior doesn't match expectations, or you encounter any unexpected error. Use when you need to figure out what broke and why — a systematic approach to finding and fixing the root cause rather than guessing. Use when asked what broke, why a test started failing, or why code throws, even when the diff, the function, or the stack trace is pasted inline and the cause looks obvious from reading it, so that the cause is named, the fix is minimal, and the reply says how to confirm it.
+description: Guides systematic root-cause debugging when something is actually broken. Use when a test fails, the build breaks, something that worked before stopped working, or the app throws or misbehaves at runtime, and the cause is not yet proven. Use when asked what broke or why a test started failing, even when the stack trace is pasted inline and the cause looks obvious, so the failure is reproduced first, the fix is minimal and the reply says how to confirm it. Do not use for writing new features, refactors, docs, config or styling changes where nothing has failed.
 ---
+
+> Adapted from addyosmani/agent-skills at 57d90c8 (MIT). See ../../NOTICE.md for what changed.
 
 # Debugging and Error Recovery
 
@@ -194,7 +196,7 @@ Build fails:
 ├── Type error → Read the error, check the types at the cited location
 ├── Import error → Check the module exists, exports match, paths are correct
 ├── Config error → Check build config files for syntax/schema issues
-├── Dependency error → Check package.json, run npm install
+├── Dependency error → Check package.json and the lockfile, reinstall with the project's clean-install command (e.g. `npm ci`)
 └── Environment error → Check Node version, OS compatibility
 ```
 
@@ -215,18 +217,19 @@ Runtime error:
 
 ## Safe Fallback Patterns
 
-When under time pressure, use safe fallbacks:
+When under time pressure, use safe fallbacks, but never for missing configuration:
 
 ```typescript
-// Safe default + warning (instead of crashing)
-function getConfig(key: string): string {
-  const value = process.env[key];
+// Missing config fails loudly at startup (instead of a silent default).
+// A blank URL or key would only surface later as a confusing runtime error.
+function requireConfig(name: string, value: string | undefined): string {
   if (!value) {
-    console.warn(`Missing config: ${key}, using default`);
-    return DEFAULTS[key] ?? '';
+    throw new Error(`Missing required config: ${name}. Set it in the environment (see .env.example).`);
   }
   return value;
 }
+// In a Vite app, read config from import.meta.env, not process.env:
+// const url = requireConfig('VITE_SUPABASE_URL', import.meta.env.VITE_SUPABASE_URL);
 
 // Graceful degradation (instead of broken feature)
 function renderChart(data: ChartData[]) {

@@ -1,7 +1,9 @@
 ---
 name: accessibility-engineering
-description: Audits existing interfaces for WCAG 2.2 AA conformance and remediates the violations found. Use when auditing a page or component for accessibility, running axe-core or pa11y, triaging a11y violations, or checking screen reader and contrast issues before shipping.
+description: Audits existing interfaces for WCAG 2.2 AA conformance and remediates the violations found. Use when auditing a page or component for accessibility, running an automated accessibility checker, triaging a11y violations, or checking screen reader and contrast issues before shipping.
 ---
+
+> Adapted from addyosmani/agent-skills at 57d90c8 (MIT). See ../../NOTICE.md for what changed.
 
 # Accessibility Engineering
 
@@ -27,20 +29,7 @@ For component construction, interaction patterns, and focus-management guidance,
 
 ### Phase 2: Run Automated Audit
 
-Execute accessibility checks in this order:
-
-```bash
-# axe-core rules through pinned @axe-core/cli (the axe-core package ships no CLI)
-npx --yes @axe-core/cli@4.13.0 http://localhost:3000 --exit
-
-# Keep the JSON for the accessibility-auditor
-npx --yes @axe-core/cli@4.13.0 http://localhost:3000 --dir ./a11y-reports --save axe.json
-
-# Pinned pa11y for HTML validation (WCAG2AA rules via HTML_CodeSniffer)
-npx --yes pa11y@9.1.1 http://localhost:3000
-```
-
-For a combined report, resolve [scripts/audit-a11y.sh](scripts/audit-a11y.sh) relative to this skill's directory, then run `bash "<absolute-skill-directory>/scripts/audit-a11y.sh" url <url> --json`. Replace `<absolute-skill-directory>` with the absolute path to the directory containing this loaded `SKILL.md`; a plugin or per-skill install may place it outside the project being audited. It runs both pinned tools, records their status and versions, and fails rather than reporting a clean result when either tool does not produce a valid report.
+Use the project's own test tooling (its component tests and lint rules), then do the manual keyboard and screen-reader pass in Phase 3. If an automated checker such as axe-core or pa11y is wanted, ask the owner first and follow the project's dependency policy; do not install or `npx` one on your own.
 
 Review the violations grouped by severity:
 - **Critical** — Blocks screen reader access entirely (missing alt text on info images, empty buttons)
@@ -107,7 +96,7 @@ Apply the accessibility checklist (`references/shared/accessibility-checklist.md
 - Empty or unlabeled buttons and links
 - Modals that don't trap focus or restore focus on close
 - No `alt` text on meaningful images (or `alt=""` missing on decorative ones)
-- Touch targets that fail SC 2.5.8's 24x24 CSS px size-or-spacing requirement and do not qualify for an exception (AA; 44x44 is the AAA target, SC 2.5.5)
+- Touch targets that fail SC 2.5.8's 24x24 CSS px size-or-spacing requirement and do not qualify for an exception (AA; 44x44 is the AAA target, SC 2.5.5). 24 px is the WCAG AA minimum; prefer 44 px
 - Autoplaying video or audio without controls
 - Low contrast text (especially on hover, disabled states, placeholders)
 
@@ -115,13 +104,12 @@ Apply the accessibility checklist (`references/shared/accessibility-checklist.md
 
 - `references/shared/accessibility-checklist.md` — Quick reference for WCAG 2.2 AA
 - `../frontend-ui-engineering/SKILL.md` — Building accessible components from the start
-- `../../agents/accessibility-auditor.md` — Dedicated a11y audit persona for deep reviews
 
 ## Verification
 
 After completing the accessibility workflow:
 
-- [ ] Automated audit passes with no Critical or Serious violations
+- [ ] Automated checks the project has (tests, lint) pass with no Critical or Serious violations
 - [ ] All interactive elements are keyboard accessible (Tab, Enter, Escape, Arrow keys)
 - [ ] Screen reader navigation by heading, landmark, and link verified with a named browser + AT pair (or recorded as `manual` and untested — never reported as verified)
 - [ ] Focus order matches visual order
@@ -130,4 +118,4 @@ After completing the accessibility workflow:
 - [ ] All images have appropriate `alt` text
 - [ ] Dynamic content changes are announced (aria-live)
 - [ ] Page is usable at 200% zoom with no content loss
-- [ ] Touch targets satisfy SC 2.5.8's 24x24 CSS px size-or-spacing requirement or a normative exception (AA); 44x44 is the enhanced AAA target (SC 2.5.5)
+- [ ] Touch targets satisfy SC 2.5.8's 24x24 CSS px size-or-spacing requirement or a normative exception (AA); 44x44 is the enhanced AAA target (SC 2.5.5). 24 px is the WCAG AA minimum; prefer 44 px

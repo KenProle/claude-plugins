@@ -3,6 +3,8 @@ name: performance-optimization
 description: Optimizes application performance across frontend, backend, queries, and databases. Use when performance requirements exist, when you suspect performance regressions, when Core Web Vitals or load times need improvement, when N+1 query patterns need fixing, or when profiling reveals bottlenecks. Use when asked why code is slow or how to make it fast, even when the code is pasted inline and the fix looks obvious.
 ---
 
+> Adapted from addyosmani/agent-skills at 57d90c8 (MIT). See ../../NOTICE.md for what changed.
+
 # Performance Optimization
 
 ## Overview
@@ -48,9 +50,10 @@ Two complementary approaches — use both:
 ```javascript
 // Synthetic: Lighthouse in Chrome DevTools (or CI)
 // Chrome DevTools → Performance tab → Record
-// Chrome DevTools MCP → Performance trace
+// Browser tooling → Performance trace
 
-// RUM: Web Vitals library in code
+// RUM: Web Vitals library in code (a new dependency: follow the
+// project's dependency policy and ask the owner before adding it)
 import { onLCP, onINP, onCLS } from 'web-vitals';
 
 onLCP(console.log);
@@ -200,14 +203,7 @@ Time to Interactive: < 3.5s on 4G
 Lighthouse Performance score: ≥ 90
 ```
 
-**Enforce in CI:**
-```bash
-# Bundle size check
-npx bundlesize --config bundlesize.config.json
-
-# Lighthouse CI. The CLI package is @lhci/cli; unscoped `lhci` on npm is not it.
-npx --package=@lhci/cli lhci autorun
-```
+**Enforce the budgets** (in CI where possible) with the project's existing tooling: for example, compare the sizes the build already reports against the budget, or record a performance trace in the browser before and after. If a new tool is needed (a bundle-size checker, Lighthouse CI), follow the project's dependency policy and ask the owner first.
 
 ## See Also
 
