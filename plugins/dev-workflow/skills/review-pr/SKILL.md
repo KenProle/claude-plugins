@@ -16,6 +16,7 @@ Run `gh pr view <N> --json number,title,body,headRefName,headRefOid,baseRefName,
 
 - **Docs-only PR**: every changed file is documentation (Markdown, `docs/`, an OpenSpec archive or spec sync, comments only). It gets the code review but skips both security reviews. Say so.
 - Read the project's CLAUDE.md for its own review rules (security-sensitive areas to look at closely, a different code-review level, extra reviewers). The project's rules win where they differ from this skill.
+- **Collect the path-scoped rules.** Fresh agents do not load `.claude/rules/*.md` on their own (verified on tally: a reviewer that never read a rule file did not cite it), so pass them in. List `.claude/rules/*.md` at the PR head (`git ls-tree -r --name-only <headRefOid> .claude/rules`), read each with `git show <headRefOid>:<path>`, and keep every rule file whose `paths:` front-matter globs match any changed file (a rule file with no `paths:` always applies). Put the kept files' full text in the briefs below. If the project has no `.claude/rules/`, skip this.
 - If `/sec-context:review` isn't available (the sec-context plugin isn't enabled here), say so and continue with the other two; don't install it without asking.
 
 ## 2. Run the reviewers in fresh agents
@@ -24,6 +25,7 @@ Each reviewer runs in its **own new agent**, never in the session that wrote the
 
 - Review PR #<N> (`<headRefOid>`) only. Read the change with `gh pr diff <N>` and files with `git show <headRefOid>:<path>` (after `git fetch origin pull/<N>/head` if needed).
 - **Never check out, switch, reset or stash in the main checkout**, and make no edits, commits, pushes or PR comments. Return the findings as text.
+- The project's path-scoped rules that apply to this diff are pasted below the brief (file name, then text). Review against them as well as CLAUDE.md, and cite the rule file when a change breaks one.
 - If a command is denied, stop and report it; don't work around it.
 - Return each finding with file:line, severity, what's wrong, a concrete failure scenario and a suggested fix; or say plainly that there were no findings. Include what was reviewed (head commit, files).
 
