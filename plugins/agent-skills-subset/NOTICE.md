@@ -33,7 +33,7 @@ All five SKILL.md files: added the "Adapted from addyosmani/agent-skills at 57d9
 - Removed the "Cross-model escalation" section (the mandatory offer to send the artifact to Gemini or Codex CLIs, with its invocation steps and non-interactive rules). Replaced it with one line: keep the review inside the session's own agents and do not offer other vendors' models or CLIs. Removed the matching rationalization rows, red flags and verification items.
 - Replaced the references to upstream `agents/` and the `code-reviewer` persona (not shipped) with plain text about subagents and reviewer personas.
 - Replaced `/review` and `code-review-and-quality` (upstream command and skill, not shipped) with PR review (`/dev-workflow:review-pr`).
-- Kept the `references/shared/orchestration-patterns.md` reference (the file is in the skill folder, verbatim).
+- Dropped the `references/shared/orchestration-patterns.md` reference file (it describes upstream's own commands and personas) and rewrote the two sentences that cited it.
 
 ## test-driven-development
 - Narrowed the description: bug fixes (failing reproduction test first) and adding or changing logic with testable behaviour; not docs, config, copy, styling or mechanical renames and moves. Kept the "even when the code is pasted inline" clause.
@@ -119,3 +119,12 @@ All five SKILL.md files: added the "Adapted from addyosmani/agent-skills at 57d9
 - Added one sentence saying any monitoring service or SDK is a new external dependency that needs the owner's approval under the dependency policy.
 - Removed the reference to `security-and-hardening` (not shipped).
 - `references/shared/observability-checklist.md`: removed "from `security-and-hardening`". Otherwise verbatim. It still covers the trimmed material, and the SKILL now calls it upstream's fuller checklist.
+
+## Fixes after review (PR 6)
+
+- `constraint-driven-development/references/floor-guard.md`: pgTAP assertion removal is now detected in SQL tests; paths are read with `core.quotePath=false` and `--`, and an unreadable untracked file exits 2 instead of reading as clean; prose files (`.md`, `.txt`) are not scanned for suppression patterns; `isTest` matches a path segment so `latest_rates.ts` is not a test; a changed CI, lint, test, coverage or TypeScript config file prints a note. The skill text now says moves 2 to 5 are checked by the script and move 1 is a reading of that note.
+- `debugging-and-error-recovery`: the chart fallback example uses an error boundary, because try/catch cannot see React render errors.
+- `test-driven-development` testing patterns: `jest.fn()` became `vi.fn()` with a note to use the project's mock function.
+- `shipping-and-launch`: the error-boundary example no longer sends a user id to an error tracker.
+- `performance-optimization` caching example: the `public` Cache-Control line now says it is only for responses identical for every viewer.
+- The two `performance-checklist.md` copies are identical again.

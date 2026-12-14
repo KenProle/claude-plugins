@@ -1,14 +1,15 @@
 # Floor guard: reference implementation
 
-Numbered checks (types, lint, coverage, vulnerability scans) map to the tools the project already runs. The **floor** does not: it is a diff-scoped check for the five moves in Guard the Bar Itself, and without a shipped reference every agent invents its own, so two runs (or a Python repo and a Go one) produce two different guards. That is the exact non-determinism this skill exists to remove.
+Numbered checks (types, lint, coverage, vulnerability scans) map to the tools the project already runs. The **floor** does not: it is a diff-scoped check for the moves in Guard the Bar Itself, and without a shipped reference every agent invents its own, so two runs (or a Python repo and a Go one) produce two different guards. That is the exact non-determinism this skill exists to remove.
 
 This is the reference. Adapt the patterns to your stack; keep the contract identical.
 
 ## Contract
 
 - **Input:** the diff between the merge base and the working tree (added *and* removed lines, plus untracked files). A guard that reads only `git diff` misses new files and staged-but-uncommitted work.
-- **Detects the five moves:** a weakened threshold in `CONSTRAINTS.md` (if the project keeps its bar in one; adapt `isConstraints` to the file where your project writes it down), a test made easier (`.skip`, pgTAP `skip(` / `todo_skip(`, a deleted test file, an assertion removed from a test that stayed), a silenced checker (a new suppression comment), unfinished work (a stub or empty `catch`), a new Exceptions row.
-- **Notes, not failures:** a new `TODO` is reported as a note and does not change the exit code.
+- **Detects moves 2 to 5 as failures:** a test made easier (`.skip`, pgTAP `skip(` / `todo_skip(`, a deleted test file, an assertion, including a pgTAP one, removed from a test that stayed), a silenced checker (a new suppression comment), unfinished work (a stub or empty `catch`), a new Exceptions row. Prose files (`.md`, `.txt`) are not scanned for patterns.
+- **Move 1 (the threshold moved):** a weakened threshold is a failure only in `CONSTRAINTS.md`, if the project keeps its bar in one (adapt `isConstraints`). For CI workflows, lint, test, coverage and TypeScript config the guard prints a note that the file changed; a person or agent reads that diff, because regexes cannot tell a tightened number from a loosened one.
+- **Notes, not failures:** a new `TODO` and a changed check-config file are reported as notes and do not change the exit code.
 - **Exit codes:** `0` clean, `1` at least one floor violation (block the change), `2` the guard could not run (no merge base, not a git repo). Never let a `2` read as a `0`.
 - **Reports the rule and the location, never the matched secret value.** Redaction is not optional.
 - **Tightening is silent, loosening is loud:** only surfaces moves that lower the bar.
@@ -20,6 +21,7 @@ This is the reference. Adapt the patterns to your stack; keep the contract ident
 // floor-guard.mjs — diff-scoped enforcement of the floor.
 // Usage: node floor-guard.mjs [--base <ref>]   (default base: origin/main)
 import { execFileSync } from 'node:child_process';
+import { statSync } from 'node:fs';
 
 const base = (() => {
   const i = process.argv.indexOf('--base');
@@ -29,7 +31,7 @@ const base = (() => {
 // `git diff --no-index` exits 1 whenever the two sides differ, which is the normal case for a
 // new file, so that output is kept. Any other failure is null, and null never reads as clean.
 const git = (args, { diffExit = false } = {}) => {
-  try { return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
+  try { return execFileSync('git', ['-c', 'core.quotePath=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
   catch (e) { return diffExit && e.status === 1 && typeof e.stdout === 'string' ? e.stdout : null; }
 };
 const bail = (msg) => { console.error('floor-guard: ' + msg); process.exit(2); };
@@ -51,8 +53,10 @@ if (tracked === null) bail('could not diff against ' + mergeBase);
 const untrackedFiles = git(['ls-files', '--others', '--exclude-standard']);
 if (untrackedFiles === null) bail('could not list untracked files');
 const untracked = untrackedFiles.split('\n').filter(Boolean).map((f) => {
-  const d = git(['diff', '--no-index', '--unified=0', '/dev/null', f], { diffExit: true });
+  const d = git(['diff', '--no-index', '--unified=0', '--', '/dev/null', f], { diffExit: true });
   if (d === null) bail('could not diff untracked file ' + f);
+  // A non-empty file that yields an empty diff was not read (odd path, binary): never read that as clean.
+  if (d.trim() === '' && statSync(f).size > 0) bail('could not read untracked file ' + f);
   return d;
 }).join('\n');
 const diff = tracked + '\n' + untracked;
@@ -92,7 +96,10 @@ const flag = (rule, where) => findings.push({ rule, where });
 const note = (rule, where) => notes.push({ rule, where });
 const at = (l) => `${l.file}:${l.line}`; // added line, numbered in the new file
 const atBase = (l) => `${l.oldPath}:${l.line} (removed)`; // removed line, named and numbered as in the base
-const isTest = (f) => /\.(test|spec)\.|_test\.|test_/.test(f);
+const isTest = (f) => /(^|\/)test_|_test\.|\.(test|spec)\./.test(f);
+const isDoc = (f) => /\.(md|mdx|txt|rst)$/i.test(f); // prose may mention `oxlint-disable`; only code is checked
+// Files where a project writes its bar down: any change there is a note to read, not a failure.
+const isCheckConfig = (f) => /(^|\/)(\.github\/workflows\/|vitest\.config|jest\.config|\.oxlintrc|\.eslintrc|eslint\.config|tsconfig[^/]*\.json$|\.coveragerc|pyproject\.toml$|CONSTRAINTS\.md$)/.test(f);
 const isConstraints = (f) => /CONSTRAINTS\.md$/.test(f);
 
 // 1. Silenced checker — extend this list for your ecosystem.
@@ -106,9 +113,11 @@ const SKIPS = /\.(skip|todo)\b|\bxit\(|\bxdescribe\(|@pytest\.mark\.skip|t\.Skip
 // 2. pgTAP skips, checked only in SQL files so a JS function named skip() is not flagged.
 const PGTAP_SKIPS = /\bskip\s*\(|\btodo_skip\s*\(/i;
 const isSql = (f) => /\.(sql|pg)$/i.test(f);
+const PGTAP_ASSERTS = /\b(ok|is|isnt|like|unlike|cmp_ok|throws_ok|lives_ok|results_eq|results_ne|set_eq|bag_eq|is_empty|isnt_empty|policies_are|function_returns|has_\w+|hasnt_\w+)\s*\(/i;
 
 for (const l of added) {
   const { file, text } = l;
+  if (isDoc(file)) continue;
   if (SUPPRESSIONS.test(text)) flag('silenced-checker', at(l));
   if (STUBS.test(text)) flag('unfinished-work', at(l));
   if (SKIPS.test(text)) flag('test-made-easier', at(l));
@@ -117,11 +126,18 @@ for (const l of added) {
   if (isConstraints(file) && /^\| *(W|E)\d+ *\|/.test(text)) flag('new-exception', at(l));
 }
 
+// 1a. The bar's own config changed: loosening cannot be told from tightening by regex, so say so.
+for (const f of new Set([...added, ...removed].map((l) => l.file).filter(isCheckConfig))) {
+  if (!/CONSTRAINTS\.md$/.test(f)) note('check-config-changed', f + ' (read the diff: was a threshold or check loosened?)');
+}
+
 // 2b. A test file deleted, or an assertion removed from a test file that still exists.
 for (const f of deleted) if (isTest(f)) flag('test-deleted', `${f} (file deleted)`);
 for (const l of removed) {
   if (isTest(l.file) && !deleted.includes(l.file) && /\b(expect|assert|should)\b/.test(l.text)) {
     flag('assertion-removed', atBase(l));
+  } else if (isSql(l.file) && PGTAP_ASSERTS.test(l.text) && !deleted.includes(l.file)) {
+    flag('assertion-removed', atBase(l)); // pgTAP assertion removed from a SQL test
   }
 }
 

@@ -232,7 +232,7 @@ app.use('/static', express.static('public', {
 }));
 
 // Cache-Control for API responses
-res.set('Cache-Control', 'public, max-age=300'); // 5 minutes
+res.set('Cache-Control', 'public, max-age=300'); // 5 minutes. Only for responses identical for every viewer; use `private` or `no-store` for per-user data
 ```
 
 **Key design decides correctness.** Every input that changes the response belongs in the key: tenant, locale, permissions, feature flags. A key that omits the viewer is how one user's data gets served to another, and that ships as a performance win.

@@ -99,7 +99,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 describe('TaskForm', () => {
   it('submits the form with entered data', async () => {
-    const onSubmit = jest.fn();
+    const onSubmit = vi.fn(); // or your test runner's mock function
     render(<TaskForm onSubmit={onSubmit} />);
 
     // Find elements by accessible role/label (not test IDs)
@@ -115,7 +115,7 @@ describe('TaskForm', () => {
   });
 
   it('shows validation error for empty title', async () => {
-    render(<TaskForm onSubmit={jest.fn()} />);
+    render(<TaskForm onSubmit={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
 

@@ -236,12 +236,13 @@ function renderChart(data: ChartData[]) {
   if (data.length === 0) {
     return <EmptyState message="No data available for this period" />;
   }
-  try {
-    return <Chart data={data} />;
-  } catch (error) {
-    console.error('Chart render failed:', error);
-    return <ErrorState message="Unable to display chart" />;
-  }
+  // A try/catch here would not see errors thrown while <Chart> renders, because React renders
+  // it later. Catch render errors with an error boundary around it.
+  return (
+    <ErrorBoundary fallback={<ErrorState message="Unable to display chart" />}>
+      <Chart data={data} />
+    </ErrorBoundary>
+  );
 }
 ```
 

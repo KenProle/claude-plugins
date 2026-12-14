@@ -139,7 +139,6 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren> {
     // Report to error tracking service
     reportError(error, {
       componentStack: info.componentStack,
-      userId: getCurrentUser()?.id,
       page: window.location.pathname,
     });
   }
