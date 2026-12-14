@@ -128,3 +128,4 @@ All five SKILL.md files: added the "Adapted from addyosmani/agent-skills at 57d9
 - `shipping-and-launch`: the error-boundary example no longer sends a user id to an error tracker.
 - `performance-optimization` caching example: the `public` Cache-Control line now says it is only for responses identical for every viewer.
 - The two `performance-checklist.md` copies are identical again.
+- Second review round on the floor-guard fixes: new Exceptions rows in `CONSTRAINTS.md` are still detected (Markdown skipping excepts that file); pgTAP skip and assertion checks apply only to SQL under a `tests/` folder (a migration line such as `has_household_access(...)` is not an assertion); `.eslintignore`, `.semgrepignore`, `.gitleaksignore` and `.constraintsignore` changes print a note; the skill text says move 1 fails only for `CONSTRAINTS.md`; the guard doc names the rename-plus-edit blind spot.
