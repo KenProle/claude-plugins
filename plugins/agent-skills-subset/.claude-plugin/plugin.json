@@ -1,0 +1,13 @@
+{
+  "name": "agent-skills-subset",
+  "version": "0.1.0",
+  "description": "Fourteen engineering skills adapted from addyosmani/agent-skills (MIT, pinned to commit 57d90c8): reproduce-first debugging, test-first bug fixes, source-driven development, doubt-driven review, interview-me, incremental implementation, accessibility, frontend UI, shipping and launch, schema migrations, observability, browser testing, performance and a quality floor guard. Skills only: no hooks, commands, agents, scripts or MCP servers.",
+  "author": {
+    "name": "Ken Prole",
+    "url": "https://github.com/KenProle"
+  },
+  "homepage": "https://github.com/KenProle/claude-plugins",
+  "repository": "https://github.com/KenProle/claude-plugins",
+  "license": "MIT",
+  "keywords": ["skills", "debugging", "testing", "accessibility", "frontend", "migrations", "observability", "shipping"]
+}

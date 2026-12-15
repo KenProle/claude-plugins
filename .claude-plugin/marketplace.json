@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "kenprole-plugins",
-  "description": "Ken Prole's Claude Code plugins: development workflow, security review and dependency reduction.",
+  "description": "Ken Prole's Claude Code plugins: development workflow, engineering skills, security review and dependency reduction.",
   "owner": {
     "name": "Ken Prole",
     "url": "https://github.com/KenProle"
@@ -11,6 +11,12 @@
       "name": "dev-workflow",
       "description": "Pull request reviews and new-project setup: the branch, PR, review and dependency-policy practices, packaged for reuse.",
       "source": "./plugins/dev-workflow",
+      "category": "development"
+    },
+    {
+      "name": "agent-skills-subset",
+      "description": "Fourteen engineering skills adapted from addyosmani/agent-skills (MIT, pinned): debugging, test-first fixes, source-driven development, accessibility, frontend UI, shipping, migrations, observability and more. Skills only; no hooks or scripts.",
+      "source": "./plugins/agent-skills-subset",
       "category": "development"
     },
     {
