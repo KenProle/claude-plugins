@@ -14,7 +14,6 @@ Where each kind of knowledge lives. Every kind has one home; link to it rather t
 | The words we use | [`glossary.md`](glossary.md) | a new term enters a spec |
 | Releasing, migrations, repository settings, owner-only commands | [`maintaining.md`](maintaining.md) | the procedure or settings change |
 | What went wrong and what we changed | [`postmortems/`](postmortems/) | after an incident |
-| Threats, risks, privacy and their mitigations | [`threat-model.md`](threat-model.md) | a boundary, service, sign-in method, secret or kind of personal data is added, or a finding is fixed |
 | How to work in this repository (every session) | `CLAUDE.md` | rarely |
 | Rules for certain files (load when a matching file is read or edited) | `.claude/rules/<topic>.md` | the rule changes |
 | Backlog and ideas | GitHub issues | continuously |

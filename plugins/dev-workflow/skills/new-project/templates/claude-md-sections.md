@@ -27,7 +27,7 @@
 - Features are specified before they're built, with OpenSpec (`/opsx:explore`, `/opsx:propose`, `/opsx:apply`, `/opsx:archive`; rules in `.claude/rules/openspec.md`). The backlog is GitHub issues.
 - New or changed behaviour, schema or access rules, a new external service, a dependency that shapes the design, and anything touching sign-in or secrets need an OpenSpec change; a small library justified in the PR description (see the dependency policy), bug fixes that restore specified behaviour, copy, docs and Dependabot bumps need only a PR.
 - A change that makes a lasting decision links or adds an ADR, and a change to behaviour or procedure updates the matching doc in the same PR.
-- (if `docs/threat-model.md` exists) A change that adds a trust boundary, an external service, a sign-in method, a secret, a new kind of personal data, or changes access rules updates `docs/threat-model.md` in the same PR; re-run the threat model (Grim Prompter quick review, or its change review against the last run) when a change is large enough to move the boundaries, and its full deep review before a major milestone and about once a year.
+- (with the threat-model step) A change that adds a trust boundary, an external service, a sign-in method, a secret, a new kind of personal data, or changes access rules updates the threat model (`docs/threat-model.md`) in the same PR; re-run the threat model (a Grim Prompter quick review; its change review only where the last run's `threat-model/` folder was kept) when a change is large enough to move the boundaries, and its full deep review before a major milestone and about once a year.
 
 ## Pull requests and reviews
 

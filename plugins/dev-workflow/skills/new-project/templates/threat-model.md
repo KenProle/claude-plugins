@@ -1,4 +1,4 @@
-<!-- Template for /dev-workflow:new-project (threat-model step). Fill every {{…}} from a
+<!-- Template for /dev-workflow:new-project (threat-model step). Copied by the threat-model step only, never by the docs step. Fill every {{…}} from a
      Grim Prompter run and your own read-only checks; delete sections that don't apply
      (for example Privacy when the project holds no personal data, saying so in Scope).
      Never leave a placeholder, never state as verified what was not observed, and never
@@ -6,11 +6,11 @@
 
 # Threat model
 
-What can go wrong with {{PROJECT_NAME}}'s security and privacy, what already stops it, and what to do about the rest. The [architecture](architecture.md) and the [ADRs](adr/README.md) say how and why it is built this way.
+What can go wrong with {{PROJECT_NAME}}'s security and privacy, what already stops it, and what to do about the rest. The [ADRs](adr/README.md) say why it is built this way.
 
-- Date: {{DATE}}. Source revision: `{{DEFAULT_BRANCH}}` at `{{COMMIT}}`.
-- Method: [Grim Prompter](https://github.com/KenProle/grim-prompter) (commit `{{GRIM_PROMPTER_COMMIT}}`) {{quick|deep}} **{{ARCHITECTURE}}** review{{ plus privacy}}, read-only, with STRIDE on each trust boundary.
-- Severity rubric: Critical (exploitable remotely, data breach or full compromise), High (exploitable with some conditions, significant data exposure), Medium (limited impact or needs authenticated access), Low (theoretical or defense in depth), Info (best practice, no current risk). From the [security-auditor](https://github.com/KenProle/agent-skills/blob/main/agents/security-auditor.md) agent.
+- Date: {{DATE}}. Source revision: `{{BRANCH}}` at `{{COMMIT}}`{{; controls added by the setup PR are marked pending merge}}.
+- Method: [Grim Prompter](https://github.com/KenProle/grim-prompter) (commit `{{GRIM_PROMPTER_COMMIT}}`) {{quick|deep}} **{{ARCHITECTURE}}** review{{ plus privacy}}, read-only, using STRIDE-style questions as coverage lenses on each trust boundary (not the separate STRIDE method{{, unless stride-per-element was run}}).
+- Severity rubric: Critical (exploitable remotely, data breach or full compromise), High (exploitable with some conditions, significant data exposure), Medium (limited impact or needs authenticated access), Low (theoretical or defense in depth), Info (best practice, no current risk). From the [security-auditor](https://github.com/KenProle/agent-skills/blob/main/agents/security-auditor.md) agent. Grim Prompter assigns no severities; these are this write-up's judgement.
 - **What did not run:** {{for example: the six-stage deep run, any test, any read of production settings}}. "Verified" below means read in the repository or returned by a named command on the date above; everything else is marked **inferred** or listed as a gap. A threat model does not certify that the system is secure.
 
 ## Summary
@@ -90,4 +90,4 @@ Each treatment is proposed, not done. Each verification plan has not been run.
 
 ## Keeping this current
 
-Update this file in the same pull request when a change adds a trust boundary, an external service, a sign-in method, a secret or a new kind of personal data, changes access rules, or fixes a finding here. Re-run Grim Prompter's quick review when a change is large enough to move the boundaries. Run its full six-stage deep review before a major milestone ({{MILESTONES, for example opening to outside users, multi-tenancy, payments}}) and about once a year; next one: {{NEXT_DEEP_REVIEW: issue link or date}}.
+Update this file in the same pull request when a change adds a trust boundary, an external service, a sign-in method, a secret or a new kind of personal data, changes access rules, or fixes a finding here. Grim Prompter's change review needs the earlier run's JSON from `threat-model/`, which stays out of git, so it works only on the machine that kept that folder; elsewhere run a fresh quick review. Re-run Grim Prompter's quick review when a change is large enough to move the boundaries. Run its full six-stage deep review before a major milestone ({{MILESTONES, for example opening to outside users, multi-tenancy, payments}}) and about once a year; next one: {{NEXT_DEEP_REVIEW: issue link or date}}.
