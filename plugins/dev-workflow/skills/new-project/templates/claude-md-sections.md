@@ -27,6 +27,7 @@
 - Features are specified before they're built, with OpenSpec (`/opsx:explore`, `/opsx:propose`, `/opsx:apply`, `/opsx:archive`; rules in `.claude/rules/openspec.md`). The backlog is GitHub issues.
 - New or changed behaviour, schema or access rules, a new external service, a dependency that shapes the design, and anything touching sign-in or secrets need an OpenSpec change; a small library justified in the PR description (see the dependency policy), bug fixes that restore specified behaviour, copy, docs and Dependabot bumps need only a PR.
 - A change that makes a lasting decision links or adds an ADR, and a change to behaviour or procedure updates the matching doc in the same PR.
+- (with the threat-model step) A change that adds a trust boundary, an external service, a sign-in method, a secret, a new kind of personal data, or changes access rules updates the threat model (`docs/threat-model.md`) in the same PR; re-run the threat model (a Grim Prompter quick review; its change review only where the last run's `threat-model/` folder was kept) when a change is large enough to move the boundaries, and its full deep review before a major milestone and about once a year.
 
 ## Pull requests and reviews
 
@@ -36,7 +37,7 @@
 - Before merging, run `/dev-workflow:review-pr <N>`. It runs `/code-review`, `/security-review` and `/sec-context:review` on the PR in fresh agents (not the session that wrote the change) and records what each found, or that it found nothing, as PR comments. Fix each real finding or note in the PR why it's deferred; deferring needs the repo owner's agreement. Re-review after fixes that touch the security-sensitive areas below. A docs-only PR can skip both security reviews but not the code review.
 - The plugins come from the `kenprole-plugins` marketplace, which `.claude/settings.json` enables for this project; install them once per clone with `claude plugin install dev-workflow@kenprole-plugins --scope project` (and the same for `sec-context`{{TRIM_REAPER_INSTALL}}).
 - Merge with squash so `{{DEFAULT_BRANCH}}` keeps one commit per change. The PR title and body become the commit, so write the title like the existing history and update both when review fixes change what the PR does. Bring a branch up to date by merging `{{DEFAULT_BRANCH}}` into it, not by rebasing and force-pushing.
-- (if a ruleset is set up) `{{DEFAULT_BRANCH}}` is protected by a ruleset that requires a pull request and the CI jobs named {{REQUIRED_CHECKS}}. Renaming a job means updating the ruleset too{{, see `docs/maintaining.md` (with the docs step)}}.
+- (if a ruleset is set up and enforced; on GitHub Free private repositories it is not, so say that instead) `{{DEFAULT_BRANCH}}` is protected by a ruleset that requires a pull request and the CI jobs named {{REQUIRED_CHECKS}}. Renaming a job means updating the ruleset too{{, see `docs/maintaining.md` (with the docs step)}}.
 
 Before writing or changing any code that falls under `/sec-context:guide`'s description, load it for that topic first. This applies everywhere in the project, not only in the areas below. Its description is the full list; common cases are parsing untrusted input, subprocesses, file paths, credentials and tokens, HTML, endpoints, headers and dependencies. Without the plugin, say so and carry on.
 
