@@ -48,19 +48,18 @@ Personal working rules for every project on this machine. `~/.claude/CLAUDE.md` 
 
 ## Terse requests
 
-- `#N` or `start N` means an issue unless I say PR. If it's unclear whether to implement an issue or review a PR, ask one short question before spawning reviewers.
-- "yes", "ok" and "go" approve only the most recent concrete action you proposed. With several pending, restate which one you're doing.
+- `#N` or `start N` means an issue to implement unless I say PR. If that number exists only as a PR, or both exist and context doesn't settle it, ask one short question before starting work.
+- "yes", "ok" and "go" approve only the most recent concrete action you proposed. With several actions pending (a commit and a push, say), don't pick one: ask which the approval covers.
 
 ## State claims and edits
 
 - Before saying work is committed or uncommitted, run `git status` and `git log -1` in the relevant worktree; a parent or child session may have committed it.
 - After a scripted multi-line edit, re-read the changed region for literal `\n` escapes, stray line breaks in string literals and partial application.
-- Quote or escape `$$` and other special variables in shell commands.
-- Supabase from GitHub Actions: use the connection pooler URL (the direct host is IPv6-only and runners can't reach it). Production `supabase db push` is blocked by safety checks: prepare the command and hand it to me.
+- In shell commands, single-quote strings containing `$` (for example `$$` in SQL function bodies) so the shell doesn't expand them.
 
 ## Reviews
 
-- Write each reviewer's findings to a file (for example `.review/<reviewer>.md`) as it finishes, so a usage limit or restart resumes instead of starting over.
-- Verify every finding against the current HEAD before posting; run numeric or regex claims in a quick script.
-- Use Sonnet reviewers for docs-only PRs and nits; keep Opus for diffs touching auth, money, network or parsing.
+- Write each reviewer's findings to a file (in the session scratchpad or outside the repo, not in the working tree) as it finishes, so a usage limit or restart resumes instead of starting over.
+- Verify every finding against the PR's head commit (`gh pr view <N> --json headRefOid`, read with `git show <sha>:<path>`) before posting; run numeric or regex claims in a quick script.
+- Docs-only PRs and nit passes may be reviewed on Sonnet; every other review runs on the stronger model, as above.
 - A reviewer eval needs clean control PRs as well as known bugs, so it measures noise as well as recall.
