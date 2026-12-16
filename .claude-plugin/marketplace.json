@@ -20,6 +20,18 @@
       "category": "development"
     },
     {
+      "name": "supply-chain-risk-auditor",
+      "description": "Dependency supply-chain audit for npm, PyPI and Go (Trail of Bits, CC BY-SA 4.0, pinned): advisories across the lockfile tree, abandoned upstreams, publisher concentration, install scripts. Runs bundled Python scripts that call public registries.",
+      "source": "./plugins/supply-chain-risk-auditor",
+      "category": "security"
+    },
+    {
+      "name": "insecure-defaults",
+      "description": "Audit for insecure default configuration (Trail of Bits, CC BY-SA 4.0, pinned): fallback secrets, default credentials, fail-open switches, permissive access. Parallel agent workflow with refuting verifiers.",
+      "source": "./plugins/insecure-defaults",
+      "category": "security"
+    },
+    {
       "name": "sec-context",
       "description": "Security review and secure-coding guidance against the sec-context anti-pattern guides.",
       "source": {
