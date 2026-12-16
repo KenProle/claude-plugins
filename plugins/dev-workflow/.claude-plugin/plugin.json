@@ -1,6 +1,6 @@
 {
   "name": "dev-workflow",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Review a pull request with /code-review, /security-review and /sec-context:review in fresh agents and record the findings on the PR, and set up a new project with the same PR workflow, dependency policy, OpenSpec, docs tree with decision records, safe database migrations, PR template, plugins and a first threat model.",
   "author": {
     "name": "Ken Prole",
