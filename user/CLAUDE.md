@@ -64,9 +64,3 @@ Personal working rules for every project on this machine. `~/.claude/CLAUDE.md` 
 - Verify every finding against the current HEAD before posting; run numeric or regex claims in a quick script.
 - Use Sonnet reviewers for docs-only PRs and nits; keep Opus for diffs touching auth, money, network or parsing.
 - A reviewer eval needs clean control PRs as well as known bugs, so it measures noise as well as recall.
-
-## Features worth setting up
-
-- **Hooks:** a `PostToolUse` hook on `Edit|Write` that compiles or lints the edited file (`tsc --noEmit`, `go vet`, `py_compile`), to catch broken edits before review does.
-- **Permission allow rules:** allow `git commit`, `git push` (not `--force`) and `gh pr comment` in a project's `.claude/settings.json` to stop mid-flow approvals, once I agree. Keep force-push and production DB pushes gated, and show me the diff first. This does not change the ask-before-commit rule above until I say so.
-- **Headless mode:** `claude -p` with a narrow `--allowedTools` for scheduled dependency-trim passes and first-pass PR reviews.
