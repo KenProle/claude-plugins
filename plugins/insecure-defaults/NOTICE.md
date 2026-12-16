@@ -2,7 +2,9 @@
 
 Copied from `plugins/insecure-defaults` of [KenProle/skills](https://github.com/KenProle/skills) (a copy of [trailofbits/skills](https://github.com/trailofbits/skills); Copyright Trail of Bits) at its commit `c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5` (2026-12-10). Licensed CC BY-SA 4.0 (full text in `LICENSE-trailofbits-skills`). This plugin directory stays under CC BY-SA 4.0 and is not covered by the repository's MIT licence. Pull request: KenProle/claude-plugins#8.
 
-Not copied: `tests/` (upstream's harness and seed-coverage check). `README.md` still describes them in its Tests section and cites `tests/seed-coverage.js`; those files are upstream-only.
+Not copied: `tests/` (upstream's harness and seed-coverage check). `README.md` still describes them in its Tests section and cites `tests/seed-coverage.js`; those files are upstream-only. Its install line (`/plugin install insecure-defaults`) is also stale: use the `kenprole-plugins` marketplace.
+
+What runs: `/insecure-defaults:audit` starts a Workflow of parallel Sonnet sweeps and Opus verifiers over the audited repository.
 
 ## Local edits (Tally review, 2026-12-16)
 

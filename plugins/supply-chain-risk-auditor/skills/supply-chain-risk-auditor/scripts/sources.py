@@ -80,13 +80,13 @@ class _Response:
 
 
 class _NoAuthRedirect(urllib.request.HTTPRedirectHandler):
-    """Local edit (Tally): drop Authorization when a redirect leaves the original host or scheme."""
+    """Local edit (Tally): drop Authorization when a redirect leaves the original scheme, host or port."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
         if new is not None:
             old_u, new_u = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
-            if (old_u.scheme, old_u.hostname) != (new_u.scheme, new_u.hostname):
+            if (old_u.scheme, old_u.hostname, old_u.port) != (new_u.scheme, new_u.hostname, new_u.port):
                 new.headers = {k: v for k, v in new.headers.items() if k.lower() != "authorization"}
                 new.unredirected_hdrs = {
                     k: v for k, v in new.unredirected_hdrs.items() if k.lower() != "authorization"
