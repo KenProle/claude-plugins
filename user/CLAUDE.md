@@ -45,3 +45,32 @@ Personal working rules for every project on this machine. `~/.claude/CLAUDE.md` 
 
 - In Git Bash, put tools on `PATH` in Git Bash form (`/c/Program Files/nodejs`, `/c/Users/kprol/AppData/Roaming/npm`); a `C:\…` entry breaks Bash's `PATH`.
 - Windows paths passed to `wsl` from Git Bash need `MSYS_NO_PATHCONV=1`.
+
+## Existing Claude Code features to try
+
+From the usage report of 2026-12-16 (friction: buggy edits, wrong commit-state claims, ambiguous approvals, usage limits cutting reviews short).
+
+### Terse requests
+
+- `#N` or `start N` means an issue unless I say PR. If it's unclear whether to implement an issue or review a PR, ask one short question before spawning reviewers.
+- "yes", "ok" and "go" approve only the most recent concrete action you proposed. With several pending, restate which one you're doing.
+
+### State claims and edits
+
+- Before saying work is committed or uncommitted, run `git status` and `git log -1` in the relevant worktree; a parent or child session may have committed it.
+- After a scripted multi-line edit, re-read the changed region for literal `\n` escapes, stray line breaks in string literals and partial application.
+- Quote or escape `$$` and other special variables in shell commands.
+- Supabase from GitHub Actions: use the connection pooler URL (the direct host is IPv6-only and runners can't reach it). Production `supabase db push` is blocked by safety checks: prepare the command and hand it to me.
+
+### Reviews
+
+- Write each reviewer's findings to a file (for example `.review/<reviewer>.md`) as it finishes, so a usage limit or restart resumes instead of starting over.
+- Verify every finding against the current HEAD before posting; run numeric or regex claims in a quick script.
+- Use Sonnet reviewers for docs-only PRs and nits; keep Opus for diffs touching auth, money, network or parsing.
+- A reviewer eval needs clean control PRs as well as known bugs, so it measures noise as well as recall.
+
+### Features worth setting up
+
+- **Hooks:** a `PostToolUse` hook on `Edit|Write` that compiles or lints the edited file (`tsc --noEmit`, `go vet`, `py_compile`), to catch broken edits before review does.
+- **Permission allow rules:** allow `git commit`, `git push` (not `--force`) and `gh pr comment` in a project's `.claude/settings.json` to stop mid-flow approvals, once I agree. Keep force-push and production DB pushes gated, and show me the diff first. This does not change the ask-before-commit rule above until I say so.
+- **Headless mode:** `claude -p` with a narrow `--allowedTools` for scheduled dependency-trim passes and first-pass PR reviews.
