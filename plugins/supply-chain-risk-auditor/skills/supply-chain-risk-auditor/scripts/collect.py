@@ -397,7 +397,7 @@ def _uv_lock_versions(project: Path) -> dict[str, str]:
     return {
         normalize_pypi_name(pkg["name"]): pkg["version"]
         for pkg in data.get("package") or []
-        if pkg.get("name") and pkg.get("version")
+        if pkg.get("name") and pkg.get("version") and _VALID_VERSION.match(str(pkg["version"]))
     }
 
 

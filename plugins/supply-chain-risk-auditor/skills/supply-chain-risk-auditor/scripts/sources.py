@@ -79,6 +79,21 @@ class _Response:
     headers: Message = field(default_factory=Message)
 
 
+class _NoAuthRedirect(urllib.request.HTTPRedirectHandler):
+    """Local edit (Tally): drop Authorization when a redirect leaves the original host or scheme."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            old_u, new_u = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+            if (old_u.scheme, old_u.hostname) != (new_u.scheme, new_u.hostname):
+                new.headers = {k: v for k, v in new.headers.items() if k.lower() != "authorization"}
+                new.unredirected_hdrs = {
+                    k: v for k, v in new.unredirected_hdrs.items() if k.lower() != "authorization"
+                }
+        return new
+
+
 class Http:
     """Caching HTTP client with a freshness bound and atomic writes.
 
@@ -100,7 +115,7 @@ class Http:
         # notes so an unenforced control appears in "Method and caveats" rather than
         # nowhere.
         self.cache_owner_caveat = self._check_cache_owner()
-        self.opener = urllib.request.build_opener()
+        self.opener = urllib.request.build_opener(_NoAuthRedirect())
         self.stats = {"hits": 0, "fetched": 0, "offline_misses": 0, "errors": 0, "stale": 0}
         self.oldest_hit_seconds = 0.0
 
