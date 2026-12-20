@@ -164,7 +164,7 @@ CI SHALL run the suite and the coverage check in a job named `Security tests` on
 A scheduled workflow SHALL run, every week and on demand, the `@prod-safe` tests and the checks only production can answer against production, in a process that holds only the production app's address, the Supabase URL and the publishable key. A failure SHALL open an issue, or add to the open one, naming the failed tests and their ASVS ids. The run SHALL write nothing anywhere and SHALL use no GitHub environment or secret.
 
 #### Scenario: SEC-11.1 Only public values and only @prod-safe tests
-- **GIVEN** the production app at `https://tally-prole1.vercel.app`
+- **GIVEN** the production app at `https://app.example.test`
 - **WHEN** the weekly run starts
 - **THEN** it reads the one Supabase project URL and the one publishable key from the scripts the app's `index.html` loads, starts Playwright with those, the app's address and nothing else of its environment but paths and the browser, and loads only `@prod-safe` tests; a test without the tag refuses to start
 

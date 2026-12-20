@@ -39,7 +39,7 @@ jobs:
       summary: ${{ steps.summary.outputs.summary }}
     env:
       # TODO(asvs): the production app's https address.
-      PRODUCTION_URL: https://tally-prole1.vercel.app
+      PRODUCTION_URL: https://app.example.test
     steps:
       # Pinned; upgrade deliberately.
       # TODO(asvs): check each pinned action (checkout, setup-node, upload-artifact) live and pin the latest release by SHA, as the dependency policy says; never keep a SHA from this template unchecked.
