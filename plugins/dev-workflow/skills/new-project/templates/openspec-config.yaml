@@ -14,6 +14,12 @@ rules:
     - State what is out of scope.
     - Record each decision made with the user, and the rejected alternatives.
     - Link the ADR in docs/adr/ for any lasting decision this change relies on or makes.
+    # With the asvs step only:
+    - >-
+      If the change will have no design.md, include a "## Security requirements" section here:
+      using docs/security/asvs-design-map.md, name the ASVS 5.0 sections the change touches and,
+      for each, the rows of docs/security/asvs.md it adds or changes, or say in one line that it
+      touches none and why. If a design.md is written later, the section moves there.
   specs:
     - Every requirement uses SHALL and has at least one testable scenario.
     - Ground examples in real data rather than invented values.
@@ -37,8 +43,21 @@ rules:
     - >-
       A decision a later reader would question, the reversal of an earlier decision, or a rule
       that outlives this change gets an ADR in docs/adr/ (new or existing), linked from here.
+    # With the asvs step only:
+    - >-
+      Include a "## Security requirements" section. Using docs/security/asvs-design-map.md, name
+      the ASVS 5.0 sections the change touches and, for each, the rows of docs/security/asvs.md it
+      adds or changes: a new test tagged @asvs-<id>, a status that moves, a new or changed N/A
+      reason, or a new gap with its issue. A change that touches none says so in one line with
+      the reason.
   tasks:
     - Each task names, by ID, the requirements it implements and the test that proves it.
+    # With the asvs step only:
+    - >-
+      For each ASVS matrix row that the Security requirements section (in design.md, or in
+      proposal.md when there is no design.md) says will change, include a task naming the test
+      that proves it (tagged @asvs-<id> for automated rows) and the edit to docs/security/asvs.md,
+      ending with the ASVS coverage check passing.
     - End with a verification task that exercises the feature in the running app.
 
 operations:

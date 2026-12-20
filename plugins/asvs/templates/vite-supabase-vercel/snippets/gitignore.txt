@@ -1,0 +1,7 @@
+# Security tests (e2e/security): the suite's own build, reports, and the local stack's test sessions and user ids
+dist-security
+test-results/
+playwright-report/
+e2e/security/.auth/
+test-results-production/
+playwright-report-production/

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "kenprole-plugins",
-  "description": "Ken Prole's Claude Code plugins: development workflow, engineering skills, security review and dependency reduction.",
+  "description": "Ken Prole's Claude Code plugins: development workflow, engineering skills, security review and verification, and dependency reduction.",
   "owner": {
     "name": "Ken Prole",
     "url": "https://github.com/KenProle"
@@ -29,6 +29,12 @@
       "name": "insecure-defaults",
       "description": "Audit for insecure default configuration (Trail of Bits, CC BY-SA 4.0, pinned): fallback secrets, default credentials, fail-open switches, permissive access. Parallel agent workflow with refuting verifiers.",
       "source": "./plugins/insecure-defaults",
+      "category": "security"
+    },
+    {
+      "name": "asvs",
+      "description": "OWASP ASVS 5.0 for a project: scope it into a matrix, generate a deterministic Playwright security suite with a coverage check and a weekly read-only production run, and check each change against the matrix. Plain Node scripts, no dependency; the OWASP list is vendored under CC BY-SA 4.0.",
+      "source": "./plugins/asvs",
       "category": "security"
     },
     {

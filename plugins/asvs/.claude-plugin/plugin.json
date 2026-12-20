@@ -1,0 +1,13 @@
+{
+  "name": "asvs",
+  "version": "0.1.0",
+  "description": "OWASP ASVS 5.0 for a project: scope it into a matrix (every requirement automated, manual, N/A or gap), generate a deterministic Playwright security suite with a coverage check and a weekly read-only production run, and check each change against the matrix.",
+  "author": {
+    "name": "Ken Prole",
+    "url": "https://github.com/KenProle"
+  },
+  "homepage": "https://github.com/KenProle/claude-plugins",
+  "repository": "https://github.com/KenProle/claude-plugins",
+  "license": "MIT AND CC-BY-SA-4.0",
+  "keywords": ["security", "owasp", "asvs", "playwright", "testing", "supabase"]
+}

@@ -1,0 +1,40 @@
+# Template from the asvs plugin: the job to add under `jobs:` in the CI workflow that runs on pull requests.
+# TODO(asvs): check each pinned action live and pin the latest release by SHA (dependency policy); never keep a SHA from this template unchecked. Add the job name to the default branch's required checks.
+  # Security tests (SEC-10): the Playwright suite against the
+  # local Supabase stack and the built app served with the vercel.json headers, then the ASVS coverage check.
+  security:
+    name: Security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      # Pinned; upgrade deliberately.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Pinned; upgrade deliberately.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci
+      # Postgres, Auth, PostgREST and Kong (the API gateway); the other services are not needed.
+      - name: Start local Supabase
+        run: npx supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      # Chromium at the build matched to the installed @playwright/test, with its system libraries.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Security tests
+        run: npm run test:security
+      - name: ASVS coverage
+        run: npm run test:asvs-coverage
+      # The report holds only what the local stack printed: its default keys and tokens, useless elsewhere.
+      # Pinned; upgrade deliberately.
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore

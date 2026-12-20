@@ -1,7 +1,7 @@
 ---
 name: new-project
-description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace, a daily vulnerability check, GitHub merge settings and a first threat model - adapted to the project's language and stack.
-argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | github | threat-model]"
+description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace, a daily vulnerability check, GitHub merge settings, a first threat model and OWASP ASVS security verification - adapted to the project's language and stack.
+argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | github | threat-model | asvs]"
 disable-model-invocation: true
 ---
 
@@ -21,7 +21,7 @@ Find out and show the user, briefly:
 - The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`).
 - Whether the working tree is clean and the default branch matches its remote.
 
-Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, GitHub merge settings and ruleset, threat model.
+Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, GitHub merge settings and ruleset, threat model, ASVS security verification.
 
 ## 1. Work on a branch
 
@@ -57,14 +57,14 @@ Create or merge `.claude/settings.json` (keep every existing key):
 }
 ```
 
-Add `"trim-reaper@kenprole-plugins": true` only if the user wants it (ask; it suits projects with real dependency trees). Make sure `.claude/settings.local.json` is gitignored and `.claude/settings.json` is not.
+With the `asvs` step, also enable `"asvs@kenprole-plugins": true`. Add `"trim-reaper@kenprole-plugins": true` only if the user wants it (ask; it suits projects with real dependency trees). Make sure `.claude/settings.local.json` is gitignored and `.claude/settings.json` is not.
 
 ## 4. OpenSpec (`openspec`)
 
 - Copy `templates/rules/openspec.md` to `.claude/rules/openspec.md` if it isn't there yet, and fill it once the version below is chosen.
 - Look up the latest OpenSpec release live (npm `@fission-ai/openspec`, and its GitHub releases); never use a version from memory. Pin that exact version in `.claude/rules/openspec.md` and CI (and `docs/maintaining.md` with the `docs` step), and follow the dependency policy when choosing it (recent-release scrutiny, advisories).
 - Check `openspec init --help` for the current options, then run it for Claude Code in the repository root. Turn telemetry off if it isn't already (`openspec config set telemetry.enabled false`).
-- Replace the generated `openspec/config.yaml` with `templates/openspec-config.yaml`, filled in: the project name, a one-line description, and only constraints the code can't tell an agent (who the users are, what must never be claimed or done, external services allowed). Drop the ADR and spec-index rules if the `docs` step isn't set up.
+- Replace the generated `openspec/config.yaml` with `templates/openspec-config.yaml`, filled in: the project name, a one-line description, and only constraints the code can't tell an agent (who the users are, what must never be claimed or done, external services allowed). Drop the ADR and spec-index rules if the `docs` step isn't set up, and the rules under `# With the asvs step only` without the `asvs` step (with it, keep the rules and delete the comments).
 - Add `openspec validate --all --strict` to CI if CI exists.
 
 ## 5. Docs tree and decision records (`docs`)
@@ -87,7 +87,7 @@ Only if the project has a database with migrations. The goal is that schema reac
 
 ## 7. Pull request template (`pr-template`)
 
-Copy `templates/pull_request_template.md` to `.github/pull_request_template.md`, without its leading comment, dropping the OpenSpec line and the Database section when they don't apply, and the docs checkbox when there is no `docs/` tree (keep the `(with a docs/ tree)` text out of the copy). If the repository already has a template, merge the checklist items into it instead.
+Copy `templates/pull_request_template.md` to `.github/pull_request_template.md`, without its leading comment, dropping the OpenSpec line and the Database section when they don't apply, the docs checkbox when there is no `docs/` tree and the ASVS checkbox without the `asvs` step (keep the `(with a docs/ tree)` and `(with the asvs step)` text out of the copy). If the repository already has a template, merge the checklist items into it instead.
 
 ## 8. Vulnerability check workflow (`vulncheck`)
 
@@ -121,6 +121,15 @@ It uses [Grim Prompter](https://github.com/KenProle/grim-prompter) (MIT), Ken's 
 - Each finding that needs work becomes a GitHub issue only if the user agrees; a finding the user accepts gets an ADR.
 - Cadence, recorded in the doc's "Keeping this current" section: the quick review at project start; Grim Prompter's full six-stage deep review before a major milestone (opening to users outside the first group, multi-tenancy, payments or monetization, a new class of sensitive data) and about once a year; and between those, the PR-level update described in CLAUDE.md. Offer to file an issue for the first deep review, tied to the project's next milestone.
 
-## 11. Finish
+## 11. ASVS security verification (`asvs`)
+
+Records which OWASP ASVS 5.0 requirements the project meets and proves the testable ones on every pull request. It needs the `asvs` plugin (enabled in step 3; if it isn't installed in this session, say so and offer to skip). Run it after the threat model, which it reads, and only for an app with users (a library or a CLI with no sign-in usually skips it; ask).
+
+- Run `/asvs:scope`: it picks the level with the user (Level 2 for personal or financial data) and writes `docs/security/asvs.md`, the ids file, `docs/security/asvs-design-map.md` and the ADR.
+- Keep the `(with the asvs step)` lines of the CLAUDE.md, PR template, OpenSpec config and OpenSpec rule templates (dropping the prefix), so every change names its ASVS sections at design time; drop them without this step.
+- Offer `/asvs:harness` next, as its own PR: it adds a dependency (`@playwright/test`), a CI job and, with the user's agreement, a weekly read-only run against production. For a project that isn't built yet, file an issue for it instead, tied to the first feature with sign-in or data.
+- `/dev-workflow:review-pr` runs `/asvs:check-change` on every PR once the matrix exists.
+
+## 12. Finish
 
 Open the PR, then run `/dev-workflow:review-pr <N>` (the CLAUDE.md and workflow changes are not docs-only). Summarize what was set up, what was skipped and why, and anything the user must still do themselves (for example enabling GitHub Pages, adding secrets, or installing the plugins in other clones).
