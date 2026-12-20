@@ -75,8 +75,9 @@ test.describe('SEC-3 served pages carry the production headers and expose nothin
     for (const path of forbidden) {
       const res = await request.get(path)
       expect(res.status(), `${path} must not be served`).toBe(404)
+      // A yes or no, so a failure never prints what production sent back.
       const body = await res.text()
-      expect(body, `${path} must not list or return files`).not.toMatch(/Index of|<a href=|\[core\]|sourceMappingURL|VITE_|SUPABASE/i)
+      expect(/Index of|<a href=|\[core\]|sourceMappingURL|VITE_|SUPABASE/i.test(body), `${path} must not list or return files`).toBe(false)
     }
     for (const path of ['/', script, '/no-such-page-d41d8c']) {
       const h = (await request.get(path)).headers()
@@ -87,13 +88,13 @@ test.describe('SEC-3 served pages carry the production headers and expose nothin
     }
     // The bundle itself names no source map.
     const js = await (await request.get(script)).text()
-    expect(js).not.toMatch(/sourceMappingURL=/)
+    expect(/sourceMappingURL=/.test(js), 'the bundle must not name a source map').toBe(false)
   })
 
   test('SEC-3.4 TRACE is refused', { tag: [READ_ONLY, '@asvs-13.4.4'] }, async ({ request }) => {
     const res = await request.fetch('/', { method: 'TRACE', headers: { 'X-Echo-Probe': 'trace-probe-7f3a' } })
     expect(res.ok()).toBe(false)
-    expect(await res.text()).not.toContain('trace-probe-7f3a')
+    expect((await res.text()).includes('trace-probe-7f3a'), 'TRACE must not echo the request').toBe(false)
     expect(res.headers()['content-type'] ?? '').not.toMatch(/message\/http/)
   })
 })

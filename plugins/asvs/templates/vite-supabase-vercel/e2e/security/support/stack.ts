@@ -33,7 +33,7 @@ export function stackFromEnv(env: NodeJS.ProcessEnv = process.env): Stack {
   if (!url || !publishableKey || !serviceRoleKey) {
     throw new Error(
       'SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SERVICE_ROLE_KEY are not set. ' +
-        'Run the suite with `npm run test:security`, which reads them from the local stack (`npx supabase start` first).',
+        'Run the suite with `npm run test:security`, which reads them from the local stack (`npx --no -- supabase start` first).',
     )
   }
   assertLocalStack(url)

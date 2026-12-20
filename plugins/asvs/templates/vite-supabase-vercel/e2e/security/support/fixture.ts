@@ -1,10 +1,10 @@
 // TODO(asvs): this whole file is the worked example from the project the plugin was extracted from (two households, admins, a member, an outsider). Rewrite it for this project: mirror its pgTAP fixture if it has one, keep the fixed ids, the local-only check and the clean-up, and keep at least two tenants, each role, a signed-in user with no tenant and one user only the sign-out tests use.
-// The made-up households the suite runs against, built on the LOCAL stack only (design D3).
+// The made-up households the suite runs against, built on the LOCAL stack only.
 // It mirrors supabase/tests/00_fixture.sql.inc: The Parkers (Ann and Ben admins, Cal member),
 // The Lees (Dee admin), Eve with no household; plus Fay, a Parkers member used only by the
 // sign-out tests. Same fixed ids for households, categories, cards and purchases.
 //
-// Order (the invite-only hook, HH-9, needs it): clean up what an earlier run left; insert the
+// Order (the example's invite-only sign-up hook needs it): clean up what an earlier run left; insert the
 // households and their data as service_role; insert a pending invitation per test email;
 // create each user through the Auth admin API (the hook lets invited emails in); add the
 // memberships; close the invitations.
@@ -155,7 +155,7 @@ export async function setupFixture(stack: Stack, appOrigin: string, doFetch: Fet
   ])
 
   // 6. Sessions: sign each user in once and save a browser storage state with the session where
-  //    the app keeps it (ADR 0016). Tests never sign these sessions out or refresh them.
+  //    the app keeps it. Tests never sign these sessions out or refresh them.
   mkdirSync(AUTH_DIR, { recursive: true })
   for (const p of PEOPLE) {
     const session = await signIn(stack, users[p.key].email, users[p.key].password, doFetch)

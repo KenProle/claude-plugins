@@ -89,6 +89,12 @@ describe('production run target', () => {
     expect(cancelled).toBe(true)
   })
 
+  it('SEC-11.7 names the settings that change which certificates Node trusts', () => {
+    expect(tlsOverrides({ NODE_OPTIONS: '--max-old-space-size=4096 --use-system-ca' })).toEqual(['NODE_OPTIONS'])
+    expect(tlsOverrides({ NODE_OPTIONS: '--use-openssl-ca', SSL_CERT_FILE: '/ca.pem', SSL_CERT_DIR: '/certs' })).toEqual(['NODE_OPTIONS', 'SSL_CERT_FILE', 'SSL_CERT_DIR'])
+    expect(tlsOverrides({ NODE_OPTIONS: '--max-old-space-size=4096' })).toEqual([])
+  })
+
   it('SEC-11.2 the Playwright process gets paths and the three public values, nothing else', () => {
     const env = childEnv({ PATH: '/usr/bin', HOME: '/home/u', SUPABASE_SERVICE_ROLE_KEY: 'x', GITHUB_TOKEN: 'ghs_x', NODE_EXTRA_CA_CERTS: '/tmp/proxy-ca.pem', OTHER: 'y' }, { appOrigin: 'https://app.example.test', supabaseUrl: URL_A, publishableKey: KEY_A })
     expect(env).toEqual({ PATH: '/usr/bin', HOME: '/home/u', SECURITY_TARGET: 'production', SECURITY_APP_URL: 'https://app.example.test', SUPABASE_URL: URL_A, SUPABASE_PUBLISHABLE_KEY: KEY_A })

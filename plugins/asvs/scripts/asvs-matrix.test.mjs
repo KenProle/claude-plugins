@@ -1,12 +1,12 @@
 // Tests for asvs-matrix.mjs. Run with `node --test plugins/asvs/scripts/*.test.mjs` (no dependency).
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { anchor, fillHeader, idsDocument, loadLabels, loadRequirements, matrixTables, parseRows, replaceSummary, select, summaryTable } from './asvs-matrix.mjs'
+import { anchor, fillHeader, idsDocument, loadLabels, loadRequirements, matrixTables, parseRows, refreshMatrix, replaceSummary, select, summaryTable } from './asvs-matrix.mjs'
 
 const SCRIPT = fileURLToPath(new URL('./asvs-matrix.mjs', import.meta.url))
 const reqs = loadRequirements()
@@ -91,4 +91,33 @@ test('skeleton writes a matrix and ids file, and refuses to overwrite them', () 
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('skeleton writes nothing when only the ids file exists', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'asvs-matrix-'))
+  try {
+    writeFileSync(join(dir, 'asvs-5.0.0-ids.json'), '{}')
+    const r = spawnSync(process.execPath, [SCRIPT, 'skeleton', '--level', '1', '--project', 'Example', '--out', dir], { encoding: 'utf8' })
+    assert.notEqual(r.status, 0)
+    assert.ok(!existsSync(join(dir, 'asvs.md')), 'no matrix written')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('refresh to Level 2 keeps the header and scoped rows, adds the new rows as todo', () => {
+  const header = '# My matrix\n\nOur notes.\n\n<!-- asvs-summary:start -->\n<!-- asvs-summary:end -->\n'
+  const level1 = `${header}\n${matrixTables(reqs, labels, 1)}`
+  const scoped = level1.replace(/^(\| \[1\.2\.1\][^|]*\|[^|]*\|) todo \|  \|$/m, '$1 automated | SEC-1.1 in `e2e/security/x.spec.ts` |')
+  assert.notEqual(scoped, level1)
+  const { md, added, dropped } = refreshMatrix(scoped, reqs, labels, 2)
+  assert.ok(md.startsWith('# My matrix\n\nOur notes.'))
+  assert.match(md, /\| \[1\.2\.1\][^\n]*\| automated \| SEC-1\.1 in `e2e\/security\/x\.spec\.ts` \|/)
+  assert.equal(parseRows(md).length, 253)
+  assert.equal(added.length, 253 - 70)
+  assert.deepEqual(dropped, [])
+  assert.match(md, /\| `automated` \| 1 \|/)
+  const back = refreshMatrix(md, reqs, labels, 1)
+  assert.equal(back.dropped.length, 253 - 70)
+  assert.equal(parseRows(back.md).length, 70)
 })

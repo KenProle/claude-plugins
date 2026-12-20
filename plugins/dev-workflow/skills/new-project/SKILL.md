@@ -125,9 +125,9 @@ It uses [Grim Prompter](https://github.com/KenProle/grim-prompter) (MIT), Ken's 
 
 Records which OWASP ASVS 5.0 requirements the project meets and proves the testable ones on every pull request. It needs the `asvs` plugin (enabled in step 3; if it isn't installed in this session, say so and offer to skip). Run it after the threat model, which it reads, and only for an app with users (a library or a CLI with no sign-in usually skips it; ask).
 
-- Run `/asvs:scope`: it picks the level with the user (Level 2 for personal or financial data) and writes `docs/security/asvs.md`, the ids file, `docs/security/asvs-design-map.md` and the ADR.
+- Run `/asvs:scope` on this step's branch (it leaves the commit and PR to this skill): it picks the level with the user (Level 2 for personal or financial data) and writes `docs/security/asvs.md`, the ids file, `docs/security/asvs-design-map.md` and the ADR.
 - Keep the `(with the asvs step)` lines of the CLAUDE.md, PR template, OpenSpec config and OpenSpec rule templates (dropping the prefix), so every change names its ASVS sections at design time; drop them without this step.
-- Offer `/asvs:harness` next, as its own PR: it adds a dependency (`@playwright/test`), a CI job and, with the user's agreement, a weekly read-only run against production. For a project that isn't built yet, file an issue for it instead, tied to the first feature with sign-in or data.
+- Offer `/asvs:harness` next, as its own PR: it adds dependencies (`@playwright/test`, the `supabase` CLI), a CI job and the weekly read-only run against production. The weekly run is part of the default setup (Ken's standard, 2026-12-20): include it once the app has a production address, and leave it out only if the user says so. It needs no secret, only that address. In a public repository it skips itself (its failures would publish weaknesses), so say so and recommend running it from a private repository. For a project that isn't built or deployed yet, file one issue for the suite and one for the weekly run, tied to the first feature with sign-in or data and to the first deploy.
 - `/dev-workflow:review-pr` runs `/asvs:check-change` on every PR once the matrix exists.
 
 ## 12. Finish

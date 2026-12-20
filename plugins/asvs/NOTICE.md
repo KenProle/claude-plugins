@@ -5,7 +5,7 @@
 - `data/asvs-5.0.0/` is OWASP's ASVS 5.0.0 requirement list, copied unmodified, under CC BY-SA 4.0 (see its `NOTICE.md` and `LICENSE.md`). It is the only place the standard's text appears in this plugin.
 - Everything else in this plugin is MIT, like the rest of the repository. That includes `labels/asvs-5.0.0-labels.json`, short labels for each Level 1 and 2 requirement written in our own words (not the standard's text), and the templates.
 
-Projects that use the plugin copy the labels and templates, not the standard's text, so the matrix and suite they write are theirs to license.
+Projects that use the plugin copy the labels and templates, not the requirement text. A generated matrix does keep OWASP's chapter and section titles as its headings (for example "V1.2 Injection Prevention"), its requirement ids and links to the standard, and its header credits OWASP and names CC BY-SA 4.0; the labels, statuses and proofs are the project's own. A project that copies more than that (requirement text, the flat JSON) takes on CC BY-SA 4.0 for what it copies.
 
 ## Where the templates come from
 

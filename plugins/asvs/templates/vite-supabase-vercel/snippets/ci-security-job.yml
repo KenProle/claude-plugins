@@ -6,6 +6,8 @@
     name: Security tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
       # Pinned; upgrade deliberately.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,10 +22,10 @@
         run: npm ci
       # Postgres, Auth, PostgREST and Kong (the API gateway); the other services are not needed.
       - name: Start local Supabase
-        run: npx supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        run: npx --no -- supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       # Chromium at the build matched to the installed @playwright/test, with its system libraries.
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx --no -- playwright install --with-deps chromium
       - name: Security tests
         run: npm run test:security
       - name: ASVS coverage

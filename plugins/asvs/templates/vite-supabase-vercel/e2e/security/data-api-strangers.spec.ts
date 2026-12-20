@@ -56,7 +56,7 @@ test.describe('SEC-4 the Data API gives strangers nothing', () => {
       const r = await who.rpc(fn, argumentsOf[fn])
       // TODO(asvs): the functions anon may run, if any, each with a check that it returns only what it should; delete this branch if anon may run none.
       if (fn === 'applied_migrations') {
-        // REL-4: the one function anon may run. It returns migration versions and nothing else.
+        // The one function anon may run in the example. It returns migration versions and nothing else.
         expect(r.status).toBe(200)
         expect(Array.isArray(r.body) && r.body.length > 0 && r.body.every((v) => typeof v === 'string' && /^\d{14}$/.test(v))).toBe(true)
       } else {

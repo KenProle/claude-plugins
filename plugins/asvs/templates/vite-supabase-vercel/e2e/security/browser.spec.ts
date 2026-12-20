@@ -134,16 +134,16 @@ test.describe('SEC-7 signing out ends the session on the device', () => {
       // TODO(asvs): every key the app stores for a signed-in user (here the session and the remembered membership).
       const before = await storedKeys(page)
       expect(before.some((k) => /^sb-.*-auth-token$/.test(k))).toBe(true)
-      await expect.poll(() => storedKeys(page)).toContain('tally.membership')
+      await expect.poll(() => storedKeys(page)).toContain('example.membership')
 
       await page.getByRole('button', { name: 'Sign out' }).click()
       await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
 
       const after = await storedKeys(page)
-      expect(after.filter((k) => k.startsWith('sb-') || k === 'tally.membership')).toEqual([])
+      expect(after.filter((k) => k.startsWith('sb-') || k === 'example.membership')).toEqual([])
       await page.reload()
       await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
-      expect(await storedKeys(page)).not.toContain('tally.membership')
+      expect(await storedKeys(page)).not.toContain('example.membership')
     } finally {
       await context.close()
     }

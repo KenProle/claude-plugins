@@ -126,6 +126,8 @@ describe('skipped tests', () => {
   it('SEC-2.3 finds a skip call in a spec source', () => {
     expect(findSkipCalls('x.spec.ts', "test.skip('SEC-1.1 later', async () => {})\ntest('SEC-1.2 ok', () => {})")).toEqual(['x.spec.ts calls .skip'])
     expect(findSkipCalls('x.spec.ts', "test('SEC-1.2 ok', () => {})")).toEqual([])
+    expect(findSkipCalls('x.spec.ts', "test('SEC-1.3', async ({}, testInfo) => { testInfo.skip(true, 'later') })")).toEqual(['x.spec.ts calls .skip'])
+    expect(findSkipCalls('x.spec.ts', "test('SEC-1.4', async () => { test.info().fixme() })")).toEqual(['x.spec.ts calls .fixme'])
   })
 
   it('SEC-10.5 a beforeAll or afterAll in a file the production run loads fails; elsewhere it is fine', () => {

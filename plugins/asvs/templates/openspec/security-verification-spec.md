@@ -111,7 +111,7 @@ After a household member signs out, the device SHALL hold no session or remember
 #### Scenario: SEC-7.1 Nothing remains in the browser
 - **GIVEN** Fay, a member of The Parkers used only by these tests, signs in at the start of the test
 - **WHEN** Fay signs out
-- **THEN** browser storage holds no Supabase session and no `tally.membership` entry, and reloading shows the sign-in screen
+- **THEN** browser storage holds no Supabase session and no `example.membership` entry, and reloading shows the sign-in screen
 
 #### Scenario: SEC-7.2 Old refresh token is refused
 - **GIVEN** the suite saved Fay's refresh token before signing out
@@ -161,7 +161,7 @@ CI SHALL run the suite and the coverage check in a job named `Security tests` on
 - **THEN** the call is refused and the test fails naming it, any WebSocket a page opens is closed before it reaches a server, a hook in the production run throws when it is registered, and the coverage check fails naming the hook or fixture in a file that run loads
 
 ### Requirement: SEC-11 A weekly read-only run checks production
-A scheduled workflow SHALL run, every week and on demand, the `@prod-safe` tests and the checks only production can answer against production, in a process that holds only the production app's address, the Supabase URL and the publishable key. A failure SHALL open an issue, or add to the open one, naming the failed tests and their ASVS ids. The run SHALL write nothing anywhere and SHALL use no GitHub environment or secret.
+A scheduled workflow SHALL run, every week and on demand, the `@prod-safe` tests and the checks only production can answer against production, in a process that holds only the production app's address, the Supabase URL and the publishable key. A failure SHALL open an issue, or add to the open one, naming the failed tests and their ASVS ids. The run SHALL write nothing anywhere and SHALL use no GitHub environment or secret. The checks SHALL run only while the repository is private, and for a pull request only when it comes from a branch of the repository itself.
 
 #### Scenario: SEC-11.1 Only public values and only @prod-safe tests
 - **GIVEN** the production app at `https://app.example.test`
@@ -176,7 +176,7 @@ A scheduled workflow SHALL run, every week and on demand, the `@prod-safe` tests
 #### Scenario: SEC-11.3 A failure opens or updates an issue
 - **GIVEN** the scheduled run's HSTS check fails
 - **WHEN** the run ends
-- **THEN** an issue "Weekly production security check failed" is opened, or the open one gets a comment, naming `SEC-11.4` with ASVS `3.4.1` and `12.2.2` and linking the run, with no error text or response body from production; a later passing run comments that it recovered
+- **THEN** an issue "Weekly production security check failed" is opened, or the open one that the workflow itself opened gets a comment (an issue of the same title opened by anyone else is ignored), naming `SEC-11.4` with ASVS `3.4.1` and `12.2.2` and linking the run, with no error text or response body from production; a later passing run comments that it recovered
 
 #### Scenario: SEC-11.4 Production answers only over trusted https, with HSTS
 - **WHEN** the run requests `/`, `manifest.webmanifest` and a missing page over https, the Supabase API over https, and `/` over plain http without following redirects
@@ -185,3 +185,13 @@ A scheduled workflow SHALL run, every week and on demand, the `@prod-safe` tests
 #### Scenario: SEC-11.5 The bundle production serves holds no secret
 - **WHEN** the run reads `index.html`, every script and stylesheet it loads, and the manifest from production
 - **THEN** none holds a JWT with a role other than `anon`, an `sb_secret_` key or a private key block, and the scripts hold the publishable key the run uses
+
+#### Scenario: SEC-11.6 No run where its results would be public
+- **GIVEN** the repository is public, or a pull request comes from a fork
+- **WHEN** the workflow starts
+- **THEN** the production checks do not run, a public repository's run says why in a warning, and no issue is opened
+
+#### Scenario: SEC-11.7 Settings that change which certificates are trusted stop the run
+- **GIVEN** the environment sets `NODE_EXTRA_CA_CERTS`, `NODE_TLS_REJECT_UNAUTHORIZED=0`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, or `NODE_OPTIONS` with `--use-system-ca`, `--use-openssl-ca` or another OpenSSL configuration
+- **WHEN** the production run starts
+- **THEN** it stops before reading production's bundle and names the setting

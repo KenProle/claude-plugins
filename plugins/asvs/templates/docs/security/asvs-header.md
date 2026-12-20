@@ -2,7 +2,7 @@
 
 How {{PROJECT}} meets each requirement of the OWASP Application Security Verification Standard, version 5.0.0, at Level {{LEVEL}} ({{SCOPE}}). The decision to aim at Level {{LEVEL}} and keep this record is {{ADR}}; the tests it points to are the [security suite](../../{{SUITE_DIR}}/), and their names start with the scenario id (prefix {{PREFIX}}).
 
-- **The standard:** [OWASP Application Security Verification Standard](https://owasp.org/www-project-application-security-verification-standard/), version 5.0.0 (May 2025), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The labels below are written in our own words, not copied from it; each id links to the requirement's section in the standard. `docs/security/asvs-5.0.0-ids.json` keeps only ids and levels, read from OWASP's published list.
+- **The standard:** [OWASP Application Security Verification Standard](https://owasp.org/www-project-application-security-verification-standard/), version 5.0.0 (May 2025), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The labels below are written in our own words, not copied from it; the chapter and section headings are the standard's own titles, used with credit under that licence; each id links to the requirement's section in the standard. `docs/security/asvs-5.0.0-ids.json` keeps only ids and levels, read from OWASP's published list.
 - **Built:** {{DATE}}, from the repository at the commit that adds this file. Requirements above Level {{LEVEL}} are out of scope.
 - **Not a certification.** A status says how {{PROJECT}} meets a requirement and where the proof is. Nothing here was assessed by anyone outside the project.
 

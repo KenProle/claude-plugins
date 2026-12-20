@@ -1,5 +1,5 @@
 // `npm run test:security`: runs the security suite against the local Supabase stack.
-// 1. reads the local stack's URL and keys from `supabase status` (start it first: `npx supabase start`);
+// 1. reads the local stack's URL and keys from `supabase status` (start it first: `npx --no -- supabase start`);
 // 2. builds the app against that stack into dist-security/ (not dist/), so the tests see the bundle a browser would get;
 // 3. runs Playwright's `security` project, passing any extra arguments through.
 // Same steps on Windows, macOS and Linux. Every command and argument below is fixed text;
@@ -12,14 +12,14 @@ import { spawnSync } from 'node:child_process'
 const shell = process.platform === 'win32'
 
 function run(args, env) {
-  const r = spawnSync('npx', args, { stdio: 'inherit', env: { ...process.env, ...env }, shell })
+  const r = spawnSync('npx', ['--no', '--', ...args], { stdio: 'inherit', env: { ...process.env, ...env }, shell })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
 
 function stackStatus() {
-  const r = spawnSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', shell })
+  const r = spawnSync('npx', ['--no', '--', 'supabase', 'status', '-o', 'json'], { encoding: 'utf8', shell })
   if (r.status !== 0) {
-    console.error('Could not read the local Supabase stack. Start it with `npx supabase start` (Docker must be running).')
+    console.error('Could not read the local Supabase stack. Start it with `npx --no -- supabase start` (Docker must be running).')
     process.exit(1)
   }
   const start = r.stdout.indexOf('{')

@@ -15,6 +15,7 @@ import { childEnv, PRODUCTION_SPEC_FILES } from './production-target.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 /** The ASVS level this project targets (ADR): 1 or 2. The matrix holds every requirement up to it. */
+// TODO(asvs): set the level the project's ADR picked, and STATUSES below if its matrix differs.
 export const TARGET_LEVEL = 2
 
 export const STATUSES = ['automated', 'automated-local', 'pgTAP', 'unit', 'manual', 'N/A', 'gap']
@@ -115,9 +116,12 @@ export function checkSkipped(tests) {
     .map((t) => `test "${t.title}" in ${t.file} is marked skip, fail or fixme`)
 }
 
-/** Source-level backstop for SEC-2.3: a skip, fail or fixme call anywhere in a spec file. */
+/**
+ * Source-level backstop for SEC-2.3: a skip, fail or fixme call anywhere in a spec file, including the
+ * ones made while a test runs (`testInfo.skip()`, `test.info().fixme()`), which a listing can't see.
+ */
 export function findSkipCalls(file, source) {
-  return [...source.matchAll(/\b(?:test|it|describe)\.(skip|fail|fixme)\b/g)].map((m) => `${file} calls .${m[1]}`)
+  return [...source.matchAll(/\b(?:test|it|describe|testInfo|info\(\))\s*\.\s*(skip|fail|fixme)\b/g)].map((m) => `${file} calls .${m[1]}`)
 }
 
 /**
@@ -147,7 +151,7 @@ function collectTests(suite, out = []) {
 }
 
 function listProject(args, env) {
-  const r = spawnSync('npx', ['playwright', 'test', '--list', '--reporter=json', ...args], { encoding: 'utf8', env, shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 })
+  const r = spawnSync('npx', ['--no', '--', 'playwright', 'test', '--list', '--reporter=json', ...args], { encoding: 'utf8', env, shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 })
   if (r.status !== 0) throw new Error(`playwright test --list ${args.join(' ')} failed:\n${r.stderr || r.stdout}`)
   const report = JSON.parse(r.stdout)
   return (report.suites ?? []).flatMap((s) => collectTests(s))
@@ -160,7 +164,11 @@ function listTests() {
   // The production run (SEC-11) loads only @prod-safe tests; its config refuses a secret in the
   // environment, so it is listed with only paths and made-up public values.
   const placeholders = { appOrigin: 'https://listing-only.invalid', supabaseUrl: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co', publishableKey: 'sb_publishable_listing_only' }
-  const production = listProject(['--config', 'playwright.production.config.ts'], childEnv(process.env, placeholders))
+  // Listing contacts nothing, so it gets no proxy settings: a proxy URL with credentials in it would
+  // trip the production config's secret check.
+  const listingEnv = childEnv(process.env, placeholders)
+  for (const name of ['HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy']) delete listingEnv[name]
+  const production = listProject(['--config', 'playwright.production.config.ts'], listingEnv)
   // A test that both projects run is the same test: keep one entry per file and title.
   const seen = new Set()
   return [...local, ...production].filter((t) => {
@@ -194,16 +202,21 @@ function harnessSources() {
       } else if (/\.(ts|mts|mjs|js|json|ya?ml|md)$/.test(e.name)) out.push([path, readFileSync(join(ROOT, path), 'utf8')])
     }
   }
-  for (const dir of ['e2e/security', 'scripts', '.github/workflows', 'docs/security']) walk(dir)
+  for (const dir of ['e2e/security', 'scripts', '.github/workflows', 'docs/security', 'openspec/specs/security-verification']) walk(dir)
+  // An open OpenSpec change that carries the security-verification spec (archived ones are history).
+  const changes = join(ROOT, 'openspec', 'changes')
+  if (existsSync(changes)) {
+    for (const e of readdirSync(changes, { withFileTypes: true })) {
+      if (e.isDirectory() && e.name !== 'archive') walk(`openspec/changes/${e.name}/specs/security-verification`)
+    }
+  }
   for (const f of readdirSync(ROOT)) if (/^playwright.*\.config\.ts$/.test(f)) out.push([f, readFileSync(join(ROOT, f), 'utf8')])
   return out
 }
 
+/** Every spec file under e2e/security, in subfolders too. */
 function specSources() {
-  const dir = join(ROOT, 'e2e', 'security')
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.spec.ts'))
-    .map((f) => [`e2e/security/${f}`, readFileSync(join(dir, f), 'utf8')])
+  return harnessSources().filter(([f]) => f.startsWith('e2e/security/') && f.endsWith('.spec.ts'))
 }
 
 function main() {

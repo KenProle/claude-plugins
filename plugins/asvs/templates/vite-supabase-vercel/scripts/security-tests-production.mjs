@@ -53,5 +53,5 @@ try {
 console.log(`Production run: app ${appOrigin}, Supabase ${config.supabaseUrl}, publishable key read from the bundle.`)
 
 const env = childEnv(process.env, { appOrigin, ...config })
-const r = spawnSync('npx', ['playwright', 'test', '--config', 'playwright.production.config.ts', ...extra], { stdio: 'inherit', env, shell })
+const r = spawnSync('npx', ['--no', '--', 'playwright', 'test', '--config', 'playwright.production.config.ts', ...extra], { stdio: 'inherit', env, shell })
 process.exit(r.status ?? 1)

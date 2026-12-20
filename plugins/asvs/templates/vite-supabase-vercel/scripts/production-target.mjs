@@ -62,6 +62,11 @@ export function tlsOverrides(env) {
   const found = []
   if (env.NODE_EXTRA_CA_CERTS) found.push('NODE_EXTRA_CA_CERTS')
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === '0') found.push('NODE_TLS_REJECT_UNAUTHORIZED')
+  // Node flags that swap its built-in certificate list for the system's or OpenSSL's store, or load
+  // another OpenSSL configuration; SSL_CERT_FILE and SSL_CERT_DIR feed that store.
+  if (/(^|\s)--(use-system-ca|use-openssl-ca|openssl-config|openssl-shared-config)\b/.test(env.NODE_OPTIONS ?? '')) found.push('NODE_OPTIONS')
+  if (env.SSL_CERT_FILE) found.push('SSL_CERT_FILE')
+  if (env.SSL_CERT_DIR) found.push('SSL_CERT_DIR')
   return found
 }
 

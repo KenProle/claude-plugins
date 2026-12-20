@@ -21,7 +21,7 @@ test.describe('SEC-4 the Data API gives strangers nothing', () => {
     const anon = new PublicCaller(publicStackFromEnv())
 
     // TODO(asvs): the paths anon may use (an empty list when none) and, below, the functions anon may run.
-    // What anon may use, as PostgREST lists it for anon's privileges: only applied_migrations (REL-4).
+    // What anon may use, as PostgREST lists it for anon's privileges: only applied_migrations (the example's migration-version check).
     // Production may refuse anon the document altogether, which reveals even less.
     const doc = await anon.openApi()
     if (doc.status === 200) {

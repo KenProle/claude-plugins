@@ -7,6 +7,10 @@
 //        [--suite-dir e2e/security] [--coverage-command "npm run test:asvs-coverage"] [--date YYYY-MM-DD]
 //       Writes <dir>/asvs.md (every requirement at the level, status `todo`) and <dir>/asvs-5.0.0-ids.json.
 //       Refuses to overwrite either file.
+//   node asvs-matrix.mjs refresh <matrix.md> --level <1|2> --out <new file>
+//       Rebuilds the tables for the level (after a level change, or new labels) into a new file: the old
+//       file's header and every row it already has (status, proof, label) are kept, new rows are `todo`,
+//       and rows no longer in scope are listed. Refuses to overwrite; compare, then move it into place.
 //   node asvs-matrix.mjs ids --out <dir>
 //       Writes only <dir>/asvs-5.0.0-ids.json (ids and levels, no requirement text).
 //   node asvs-matrix.mjs text <id or prefix>...
@@ -133,6 +137,47 @@ export function replaceSummary(markdown, table) {
   return `${markdown.slice(0, a + START.length)}\n${table}\n${markdown.slice(b)}`
 }
 
+/** The id in a table row line, or null. */
+function rowId(line) {
+  return /^\|\s*\[?(\d+\.\d+\.\d+)\]?/.exec(line)?.[1] ?? null
+}
+
+/**
+ * The matrix rebuilt for `level` from an existing one: its header (everything before the first
+ * chapter heading) and its rows are kept, requirements it lacks get `todo` rows. Returns the text, the
+ * ids added and the ids dropped (in the old matrix but not at this level).
+ */
+export function refreshMatrix(oldMarkdown, reqs, labels, level) {
+  const lines = oldMarkdown.split(/\r?\n/)
+  const firstChapter = lines.findIndex((l) => /^## V\d+ /.test(l))
+  if (firstChapter < 0) throw new Error('the matrix has no chapter heading (## V1 ...); is this an ASVS matrix?')
+  const header = lines.slice(0, firstChapter).join('\n')
+  const oldRows = new Map()
+  for (const l of lines.slice(firstChapter)) {
+    const id = rowId(l)
+    if (id) oldRows.set(id, l)
+  }
+  const added = []
+  const kept = new Set()
+  const tables = matrixTables(reqs, labels, level)
+    .split('\n')
+    .map((l) => {
+      const id = rowId(l)
+      if (!id) return l
+      if (oldRows.has(id)) {
+        kept.add(id)
+        return oldRows.get(id)
+      }
+      added.push(id)
+      return l
+    })
+    .join('\n')
+  const dropped = [...oldRows.keys()].filter((id) => !kept.has(id))
+  let md = `${header}\n${tables}`
+  md = replaceSummary(md, summaryTable(parseRows(md)))
+  return { md, added, dropped }
+}
+
 /** Requirements matching ids or prefixes such as `7.4`, `7.4.1` or `V8`. */
 export function select(reqs, patterns) {
   return reqs.filter((r) =>
@@ -150,7 +195,7 @@ function parseArgs(argv) {
     const a = argv[i]
     if (a.startsWith('--')) {
       const key = a.slice(2)
-      if (key === 'write' || key === 'force') opts[key] = true
+      if (key === 'write') opts[key] = true
       else {
         if (i + 1 >= argv.length) throw new Error(`${a} needs a value`)
         opts[key] = argv[++i]
@@ -160,8 +205,14 @@ function parseArgs(argv) {
   return { opts, rest }
 }
 
+function refuseExisting(...paths) {
+  for (const path of paths) {
+    if (existsSync(path)) throw new Error(`${path} already exists; this script never overwrites a matrix. Edit it, refresh it into a new file, or move it away first.`)
+  }
+}
+
 function writeNew(path, text) {
-  if (existsSync(path)) throw new Error(`${path} already exists; this script never overwrites a matrix. Edit it, or move it away first.`)
+  refuseExisting(path)
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, text)
   console.log(`wrote ${path}`)
@@ -175,6 +226,8 @@ function main(argv) {
     const level = Number(opts.level)
     if (level !== 1 && level !== 2) throw new Error('--level must be 1 or 2 (Level 3 is not supported yet)')
     if (!opts.project || !opts.out) throw new Error('--project and --out are required')
+    // Check both before writing either, so a refusal leaves nothing half written.
+    refuseExisting(join(opts.out, 'asvs.md'), join(opts.out, 'asvs-5.0.0-ids.json'))
     const labels = loadLabels()
     const n = reqs.filter((r) => r.level <= level).length
     const values = {
@@ -192,6 +245,19 @@ function main(argv) {
     md = replaceSummary(md, summaryTable(parseRows(md)))
     writeNew(join(opts.out, 'asvs.md'), md)
     writeNew(join(opts.out, 'asvs-5.0.0-ids.json'), `${JSON.stringify(idsDocument(reqs), null, 2)}\n`)
+    return
+  }
+  if (command === 'refresh') {
+    const [file] = rest
+    const level = Number(opts.level)
+    if (!file || !opts.out) throw new Error('name the matrix file, and give --out for the new one')
+    if (level !== 1 && level !== 2) throw new Error('--level must be 1 or 2 (Level 3 is not supported yet)')
+    refuseExisting(opts.out)
+    const { md, added, dropped } = refreshMatrix(readFileSync(file, 'utf8'), reqs, loadLabels(), level)
+    writeNew(opts.out, md)
+    console.log(`${added.length} new row(s), status todo${added.length ? `: ${added.join(', ')}` : ''}`)
+    console.log(`${dropped.length} row(s) no longer in scope at Level ${level}${dropped.length ? `: ${dropped.join(', ')}` : ''}`)
+    console.log('Kept: the header and every existing row. Not kept: text between or after the tables. Compare the two files before moving the new one into place.')
     return
   }
   if (command === 'ids') {
@@ -218,7 +284,7 @@ function main(argv) {
     } else console.log(table)
     return
   }
-  throw new Error('usage: asvs-matrix.mjs skeleton | ids | text | summary (see the comment at the top of the file)')
+  throw new Error('usage: asvs-matrix.mjs skeleton | refresh | ids | text | summary (see the comment at the top of the file)')
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

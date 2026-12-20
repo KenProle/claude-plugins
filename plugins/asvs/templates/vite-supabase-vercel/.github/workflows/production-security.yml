@@ -9,7 +9,8 @@ on:
     # Mondays 13:17 UTC (off the hour, when scheduled runs queue).
     - cron: "17 13 * * 1"
   workflow_dispatch:
-  # A pull request that changes the production harness runs it against production too (no issue).
+  # A pull request from a branch of this repository that changes the production harness runs it
+  # against production too (no issue). Pull requests from forks don't (see the job's condition).
   pull_request:
     paths:
       - .github/workflows/production-security.yml
@@ -29,8 +30,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Failures name the tests and ASVS ids that failed, which a public repository would publish (its
+  # run logs and issues are public). So the checks run only while the repository is private.
+  visibility:
+    name: Check the repository is private
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      private: ${{ steps.check.outputs.private }}
+    steps:
+      - name: Read the repository's visibility
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          private="$(gh api "repos/$REPO" --jq .private)"
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+          if [ "$private" != "true" ]; then
+            echo "::warning::This repository is public, so the production security checks did not run: their failures would be published. Run them from a private repository."
+          fi
+
   production:
     name: Production security checks
+    needs: visibility
+    if: needs.visibility.outputs.private == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -55,7 +82,7 @@ jobs:
         run: npm ci
       # Chromium at the build matched to the installed @playwright/test, with its system libraries.
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx --no -- playwright install --with-deps chromium
       - name: Read-only checks against production
         run: npm run test:security:production
       - name: Summarise
@@ -102,7 +129,8 @@ jobs:
         run: |
           title="Weekly production security check failed"
           body="$(printf '%s\n\nRun: %s\n\n---\n_Opened by the Production security workflow (SEC-11)._\n' "${SUMMARY:-The run failed before it could summarise. See the run log.}" "$RUN_URL")"
-          number="$(gh issue list --state open --limit 100 --json number,title --jq "map(select(.title == \"$title\")) | first | .number // empty")"
+          # Only an issue this workflow opened: anyone can open an issue with the same title.
+          number="$(gh issue list --state open --limit 100 --json number,title,author --jq "map(select(.title == \"$title\" and .author.login == \"app/github-actions\")) | first | .number // empty")"
           if [ -n "$number" ]; then
             gh issue comment "$number" --body "$body"
           else
@@ -126,7 +154,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Weekly production security check failed"
-          number="$(gh issue list --state open --limit 100 --json number,title --jq "map(select(.title == \"$title\")) | first | .number // empty")"
+          # Only an issue this workflow opened: anyone can open an issue with the same title.
+          number="$(gh issue list --state open --limit 100 --json number,title,author --jq "map(select(.title == \"$title\" and .author.login == \"app/github-actions\")) | first | .number // empty")"
           if [ -n "$number" ]; then
             gh issue comment "$number" --body "$(printf 'The production run passed again: %s\n' "$RUN_URL")"
           fi

@@ -22,7 +22,8 @@ Find out, from the code first and the user second:
 - Sign-in: who signs people in (an outside identity provider, passwords, email links, codes), whether there is a second factor, how sessions are kept (cookie, localStorage, server session) and ended.
 - Data: what personal or financial data it holds, how many tenants (one family, many organisations), roles.
 - What exists already: a threat model (`docs/threat-model.md`), ADRs, specs, unit and database tests, CI, security headers, a dependency policy.
-- Whether `docs/security/asvs.md` already exists. If it does and `--refresh` was not given, stop and offer `/asvs:check-change` or a refresh instead; never overwrite it.
+- Whether `docs/security/asvs.md` already exists. If it does and `--refresh` was not given, stop and offer `/asvs:check-change` or a refresh (step 7) instead; never overwrite it.
+- Whether the repository is public (`gh repo view --json visibility`, or the host's equivalent). In a public repository the matrix, its `gap` rows and the gap issues are public: they tell anyone which requirements the app does not meet yet. Say so before writing anything, and agree with the user how to handle it (ask once). The usual answer: the matrix and the issues name the requirement and the area in a line ("1.2.5: no check on X yet"), never how to exploit it, and an exploitable gap's details go in a private security advisory or a private tracker until fixed.
 
 ## 2. Pick the level
 
@@ -64,7 +65,7 @@ Rules:
 - A requirement a test can reach gets a test. Prefer `automated` over `manual` wherever the running app or its configuration can be asked.
 - A gap is an issue and a `gap` row, never a skipped test.
 - Write labels and proofs in your own words. Escape a `|` inside a cell as `\|`.
-- Ask the user before opening issues (one list, one yes). Until then the gap rows say `gap` with "issue to open" and the summary lists them; the coverage check fails until each has its number.
+- Ask the user before opening issues (one list, one yes). In a public repository, write them as agreed in step 1. Until then the gap rows say `gap` with "issue to open" and the summary lists them; the coverage check fails until each has its number.
 - Rows that only production can prove (HSTS, certificates, what the host answers) are `manual` until the weekly production run exists, then `automated` with the production scenario (`SEC-11.4`).
 
 Then run `node <plugin>/scripts/asvs-matrix.mjs summary docs/security/asvs.md --write`, and list the open gap issues under the summary.
@@ -73,8 +74,24 @@ Then run `node <plugin>/scripts/asvs-matrix.mjs summary docs/security/asvs.md --
 
 - Copy `<plugin>/templates/docs/security/asvs-design-map.md` to `docs/security/asvs-design-map.md` and fill it: the project's name, level and ADR, each row's third column in the project's own terms (its sign-in, data API, host, tests), rows for things the project cannot do removed, and the sections that are `N/A` today listed at the end (check each with the matrix). No `{{...}}` may remain.
 - Write the ADR from `<plugin>/templates/docs/adr/verify-against-asvs.md` (number it as the next ADR, fill every placeholder, link it from `docs/adr/README.md`). If the project has no `docs/adr/`, put the decision in the PR description and in the matrix's header instead.
-- Add the matrix and the map to `docs/README.md` if the project has one, and a short line to CLAUDE.md: changes name their ASVS sections at design time (lookup `docs/security/asvs-design-map.md`), and a PR that does anything a row of that map names updates the matrix rows or says why none change. With OpenSpec, add the same rule to `openspec/config.yaml` (proposal and design rules) and `.claude/rules/openspec.md`; see `/asvs:check-change` for the wording.
+- Add the matrix and the map to `docs/README.md` if the project has one.
+- Add the design-time rule (changes name their ASVS sections; a PR that does anything a row of the map names updates the matrix rows or says why none change) with the wording in `<plugin>/templates/rules/security-requirements.md`: the CLAUDE.md line, the PR template box and, with OpenSpec, the `openspec/config.yaml` rules and the `.claude/rules/openspec.md` line. Look first: a file that already has the rule (because `/dev-workflow:new-project` added it) is left alone, so nothing appears twice.
 
 ## 6. Finish
 
-Work on a branch and open one PR with the matrix, the ids file, the map, the ADR and the CLAUDE.md lines (this is a docs and rules change, but rules files steer agents, so run all three reviewers with `/dev-workflow:review-pr`). Tell the user the counts per status, the gap issues (opened or proposed), and that `/asvs:harness` is next: until it runs, the `automated` rows have no tests.
+When `/dev-workflow:new-project` runs this skill, stay on its branch and leave the commit and the PR to it. Otherwise work on a branch and open one PR with the matrix, the ids file, the map, the ADR and the rule lines (this is a docs and rules change, but rules files steer agents, so run every reviewer with `/dev-workflow:review-pr`). Tell the user the counts per status, the gap issues (opened or proposed), and that `/asvs:harness` is next: until it runs, the `automated` rows have no tests.
+
+## 7. Refresh (`--refresh`)
+
+For a level change, or after the plugin's labels change. The script never overwrites the matrix; it writes a new file to compare:
+
+```
+node <plugin>/scripts/asvs-matrix.mjs refresh docs/security/asvs.md --level <1|2> --out <scratch dir>/asvs.md
+```
+
+It keeps the header and every row the matrix has (status, proof, label), adds the requirements it lacks as `todo`, and lists the rows no longer in scope. Text between or after the tables is not carried over: compare the two files and copy back anything that belongs.
+
+1. Move the new file over `docs/security/asvs.md` once the comparison is clean.
+2. Scope each new `todo` row as in step 4. For each dropped row, remove its `@asvs-<id>` tags from the tests (the coverage check names stray tags) and close or re-scope its gap issue.
+3. For a level change: update the header's level and scope sentence, write a new ADR that supersedes the old one, set `TARGET_LEVEL` in `scripts/asvs-coverage.mjs`, and update the design map's `N/A` list.
+4. Run the summary (`summary docs/security/asvs.md --write`) and the coverage check, then finish as in step 6.
