@@ -11,6 +11,7 @@ OpenSpec change: <!-- link, or "none: bug fix / docs / dependency bump" -->
 
 - [ ] CI passes
 - [ ] `/dev-workflow:review-pr` run, and each finding fixed or deferred with a reason
+- [ ] (with the asvs step) ASVS matrix (`docs/security/asvs.md`) updated if this does anything a row of `docs/security/asvs-design-map.md` names, or the PR says why no row changes
 - [ ] (with a docs/ tree) Docs updated where behaviour, a procedure or a convention changed (`docs/`, glossary, spec index), and an ADR linked or added for a lasting decision
 
 ## Database (delete if no migration)

@@ -1,0 +1,5 @@
+{
+  "test:security": "node scripts/security-tests.mjs",
+  "test:security:production": "node scripts/security-tests-production.mjs",
+  "test:asvs-coverage": "node scripts/asvs-coverage.mjs"
+}
