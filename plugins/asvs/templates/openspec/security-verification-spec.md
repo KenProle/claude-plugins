@@ -56,7 +56,7 @@ Every response from the app SHALL carry the headers in `vercel.json`, and the si
 - **THEN** the response is not a 2xx and does not echo the request
 
 ### Requirement: SEC-4 The Data API gives strangers nothing
-Through PostgREST and every RPC in the exposed schemas, a caller with only the publishable key, a signed-in user in another household, and a signed-in user with no household SHALL get no row of another household and SHALL change nothing in it. Only `applied_migrations` MAY run for an anonymous caller (REL-4). The suite SHALL compare the exposed objects with the list its tests cover, and SHALL check anonymous reads against production too (SEC-11).
+Through PostgREST and every RPC in the exposed schemas, a caller with only the publishable key, a signed-in user in another household, and a signed-in user with no household SHALL get no row of another household and SHALL change nothing in it. Only `applied_migrations` MAY run for an anonymous caller (the example's migration-version check). The suite SHALL compare the exposed objects with the list its tests cover, and SHALL check anonymous reads against production too (SEC-11).
 
 #### Scenario: SEC-4.1 Anonymous caller reads nothing
 - **WHEN** a request with only the publishable key selects from each exposed table and view, and calls each exposed function with arguments of the right types
@@ -187,11 +187,11 @@ A scheduled workflow SHALL run, every week and on demand, the `@prod-safe` tests
 - **THEN** none holds a JWT with a role other than `anon`, an `sb_secret_` key or a private key block, and the scripts hold the publishable key the run uses
 
 #### Scenario: SEC-11.6 No run where its results would be public
-- **GIVEN** the repository is public, or a pull request comes from a fork
+- **GIVEN** the repository is public or internal, or a pull request comes from a fork
 - **WHEN** the workflow starts
 - **THEN** the production checks do not run, a public repository's run says why in a warning, and no issue is opened
 
 #### Scenario: SEC-11.7 Settings that change which certificates are trusted stop the run
-- **GIVEN** the environment sets `NODE_EXTRA_CA_CERTS`, `NODE_TLS_REJECT_UNAUTHORIZED=0`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, or `NODE_OPTIONS` with `--use-system-ca`, `--use-openssl-ca` or another OpenSSL configuration
+- **GIVEN** the environment sets `NODE_EXTRA_CA_CERTS`, `NODE_TLS_REJECT_UNAUTHORIZED=0`, `NODE_USE_SYSTEM_CA`, `OPENSSL_CONF`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, or `NODE_OPTIONS` with `--use-system-ca`, `--use-openssl-ca` or another OpenSSL configuration
 - **WHEN** the production run starts
 - **THEN** it stops before reading production's bundle and names the setting

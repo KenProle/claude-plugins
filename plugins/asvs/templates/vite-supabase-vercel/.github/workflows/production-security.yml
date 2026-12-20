@@ -48,7 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          private="$(gh api "repos/$REPO" --jq .private)"
+          # "private" only: an internal repository is readable across its enterprise.
+          private="$(gh api "repos/$REPO" --jq '.visibility == "private"')"
           echo "private=$private" >> "$GITHUB_OUTPUT"
           if [ "$private" != "true" ]; then
             echo "::warning::This repository is public, so the production security checks did not run: their failures would be published. Run them from a private repository."
@@ -113,8 +114,8 @@ jobs:
   # Only this job can write issues; it runs no repository code.
   report:
     name: Open or update the issue
-    needs: production
-    if: failure() && github.event_name != 'pull_request'
+    needs: [visibility, production]
+    if: failure() && needs.visibility.outputs.private == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -130,7 +131,7 @@ jobs:
           title="Weekly production security check failed"
           body="$(printf '%s\n\nRun: %s\n\n---\n_Opened by the Production security workflow (SEC-11)._\n' "${SUMMARY:-The run failed before it could summarise. See the run log.}" "$RUN_URL")"
           # Only an issue this workflow opened: anyone can open an issue with the same title.
-          number="$(gh issue list --state open --limit 100 --json number,title,author --jq "map(select(.title == \"$title\" and .author.login == \"app/github-actions\")) | first | .number // empty")"
+          number="$(gh issue list --state open --author app/github-actions --search "in:title \"$title\"" --limit 100 --json number,title,author --jq "map(select(.title == \"$title\" and .author.login == \"app/github-actions\")) | first | .number // empty")"
           if [ -n "$number" ]; then
             gh issue comment "$number" --body "$body"
           else
@@ -155,7 +156,7 @@ jobs:
         run: |
           title="Weekly production security check failed"
           # Only an issue this workflow opened: anyone can open an issue with the same title.
-          number="$(gh issue list --state open --limit 100 --json number,title,author --jq "map(select(.title == \"$title\" and .author.login == \"app/github-actions\")) | first | .number // empty")"
+          number="$(gh issue list --state open --author app/github-actions --search "in:title \"$title\"" --limit 100 --json number,title,author --jq "map(select(.title == \"$title\" and .author.login == \"app/github-actions\")) | first | .number // empty")"
           if [ -n "$number" ]; then
             gh issue comment "$number" --body "$(printf 'The production run passed again: %s\n' "$RUN_URL")"
           fi

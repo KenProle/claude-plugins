@@ -93,6 +93,8 @@ describe('production run target', () => {
     expect(tlsOverrides({ NODE_OPTIONS: '--max-old-space-size=4096 --use-system-ca' })).toEqual(['NODE_OPTIONS'])
     expect(tlsOverrides({ NODE_OPTIONS: '--use-openssl-ca', SSL_CERT_FILE: '/ca.pem', SSL_CERT_DIR: '/certs' })).toEqual(['NODE_OPTIONS', 'SSL_CERT_FILE', 'SSL_CERT_DIR'])
     expect(tlsOverrides({ NODE_OPTIONS: '--max-old-space-size=4096' })).toEqual([])
+    expect(tlsOverrides({ NODE_OPTIONS: '"--use-system-ca"' })).toEqual(['NODE_OPTIONS'])
+    expect(tlsOverrides({ NODE_USE_SYSTEM_CA: '1', OPENSSL_CONF: '/etc/ssl/x.cnf' })).toEqual(['NODE_USE_SYSTEM_CA', 'OPENSSL_CONF'])
   })
 
   it('SEC-11.2 the Playwright process gets paths and the three public values, nothing else', () => {

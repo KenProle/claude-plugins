@@ -9,7 +9,7 @@ Projects that use the plugin copy the labels and templates, not the requirement 
 
 ## Where the templates come from
 
-The templates and labels were extracted on 2026-12-20 from Ken Prole's Tally app (`kenprole/tally`, private), from its ASVS matrix and security suite at commit `a8670d6` (PRs 156, 157, 159 and 160, ADRs 0017 and 0018). Ken wrote that work with Claude Code and relicenses the extracted parts here under MIT. Changes from Tally's files: the `TALLY_*` environment variables are renamed (`SECURITY_TARGET`, `SECURITY_APP_URL`, `PRODUCTION_URL`), Tally's issue and ADR references are removed from comments, `TODO(asvs)` markers mark every project-specific value (Tally's made-up household data is left as the worked example), the coverage check has a configurable target level and fails on a leftover marker, and Tally's production address and project ref are replaced with made-up ones.
+The templates and labels were extracted on 2026-12-20 from Ken Prole's Tally app (`kenprole/tally`, private), from its ASVS matrix and security suite at commit `a8670d6` (PRs 156, 157, 159 and 160, ADRs 0017 and 0018). Ken wrote that work with Claude Code and relicenses the extracted parts here under MIT. Changes from Tally's files: the `TALLY_*` environment variables are renamed (`SECURITY_TARGET`, `SECURITY_APP_URL`, `PRODUCTION_URL`), Tally's issue and ADR references are removed from comments, `TODO(asvs)` markers mark every project-specific value (Tally's made-up household data is left as the worked example), the coverage check has a configurable target level and fails on a leftover marker, and every address and project ref in the templates is made up.
 
 ## Keeping it in step with Tally
 
