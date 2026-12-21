@@ -11,17 +11,18 @@
 
 ## Rules
 
-- **Never run the active scan, the spider or a login test against production.** They send thousands of requests and write data: against a hosted backend that can trip rate limits, fill tables with junk or get the account flagged. A hosted preview is only a safe target if it points at a separate backend, never at production's database. Otherwise the only scan target is the local one below.
+- **Never run the active scan, the spider or a login test against production.** They send thousands of requests and write data: against a hosted backend that can trip rate limits, fill tables with junk or get the account flagged. The only scan target is the local one below; no hosted address, previews included (a preview often shares production's backend, and every hosted address sits on the provider's shared servers).
 - **Production gets read-only checks only:** response headers and the TLS protocols and ciphers (below). They write nothing, but the TLS check still opens dozens of connections per host.
 - **Results stay out of the repository.** ADAPT writes JSON or XML to its own `output/` folder, outside this repo; findings and URLs in it can describe weaknesses. Record only a short, redacted summary in the run log at the end of this page.
+- **Unfixed findings stay private.** {{Private repository: file each real finding as an issue, once the owner agrees. | Public repository: report each real finding as a private GitHub security advisory, never an issue, and record only a count in the run log until it is fixed.}}
 
 ## Setup (once)
 
 ADAPT is Linux only. On Windows it runs in Ubuntu under WSL2, and the local target runs in the same WSL2 distribution, so ADAPT reaches it on `127.0.0.1` (with WSL2's default NAT networking, WSL cannot reach a server bound to Windows' `127.0.0.1`).
 
 1. Make `docker` work inside WSL{{, for the local backend}}: either a Docker engine installed in WSL itself, or Docker Desktop with **Settings > Resources > WSL integration** turned on for the distribution.
-2. In WSL: clone ADAPT and run its `./install.sh` (Python, Java, ZAP, testssl.sh, nmap). It uses `sudo` for packages and for ZAP in `/opt`, so the owner runs it in a WSL terminal and types the password; an agent can't.
-3. In WSL: clone {{PROJECT_NAME}} into the Linux file system (not under `/mnt/c`, which is slow) and install its dependencies ({{INSTALL_COMMAND}}). If the runtime is missing and there is no `sudo`, install it into the home folder from its official release, checked against the published checksums.
+2. In WSL: clone ADAPT and check out the pinned commit, `{{ADAPT_COMMIT}}` (`git clone https://github.com/KenProle/adapt && git -C adapt checkout {{ADAPT_COMMIT}}`). Before moving the pin to a newer commit, read the diff of `install.sh` since the old one. Then run its `./install.sh` (Python, Java, ZAP, testssl.sh, nmap). It uses `sudo` for packages and for ZAP in `/opt`, so the owner runs it in a WSL terminal and types the password; an agent can't.
+3. In WSL: clone {{PROJECT_NAME}} into the Linux file system (not under `/mnt/c`, which is slow) and install its dependencies ({{INSTALL_COMMAND}}). If the runtime is missing and there is no `sudo`, install the version the project pins (its CI or version file, never one from memory) into the home folder from the official release, checked against the published checksums.
 
 ## Run the local target
 
@@ -31,7 +32,7 @@ ADAPT is Linux only. On Windows it runs in Ubuntu under WSL2, and the local targ
 {{SCAN_TARGET_COMMAND}}
 ```
 
-{{SCAN_TARGET_COMMAND}} builds the app against the local backend (and refuses a backend address that is not `127.0.0.1` or `localhost`) and serves it on `http://127.0.0.1:{{PORT}}` with the same response headers production sends. {{When production's headers come from hosting config such as vercel.json or netlify.toml: a dev server or `vite preview` doesn't send them, so a small script serves the build with those headers: bound to 127.0.0.1, files only, GET and HEAD only, no directory listing.}}
+{{SCAN_TARGET_COMMAND}} builds the app against the local backend (and refuses a backend address that is not `127.0.0.1` or `localhost`) and serves it on `http://127.0.0.1:{{PORT}}` with the same response headers production sends. {{When production's headers come from hosting config such as vercel.json or netlify.toml: a dev server or `vite preview` doesn't send them, so a small script serves the build with those headers: bound to 127.0.0.1, GET and HEAD only, no directory listing, no SPA fallback, and each request path mapped to a regular file inside the build folder (decoded, NUL and backslashes refused, resolved with realpath, nothing outside the folder's real path, symlinks included).}}
 
 ## Configure ADAPT
 
@@ -56,10 +57,11 @@ Then run `python3 adapt.py` from the ADAPT folder.
 | ZAP passive findings on the bundle (comments, libraries, cache headers) | Real, but check each against the build before filing it; "Suspicious Comments" often matches words in UI strings. |
 | TLS (testssl.sh) | Not meaningful on an `http://` local target. Run it against the production hosts instead (below). |
 | Default credentials, lockout, account enumeration, password policy | {{Real with a password login; not applicable when sign-in is OAuth only.}} |
+| Directory traversal, file inclusion | Real for the local server script (its path checks); the hosting provider serves production. |
 | Cookie attributes | {{Real with cookie sessions; not applicable when the session is a token in browser storage.}} |
 | Access control in the backend (row-level security, API authorisation) | Not covered by ADAPT's static-site scan. {{The project's own access tests cover it.}} |
 
-File each real finding as a GitHub issue. List what turned out to be noise under this table, so the next run is quicker to read.
+Handle each real finding as the Rules say (an issue in a private repository, a private advisory in a public one). List what turned out to be noise under this table, so the next run is quicker to read.
 
 ## Read-only production checks
 
