@@ -14,14 +14,14 @@
 - **Never run the active scan, the spider or a login test against production.** They send thousands of requests and write data: against a hosted backend that can trip rate limits, fill tables with junk or get the account flagged. The only scan target is the local one below; no hosted address, previews included (a preview often shares production's backend, and every hosted address sits on the provider's shared servers).
 - **Production gets read-only checks only:** response headers and the TLS protocols and ciphers (below). They write nothing, but the TLS check still opens dozens of connections per host.
 - **Results stay out of the repository.** ADAPT writes JSON or XML to its own `output/` folder, outside this repo; findings and URLs in it can describe weaknesses. Record only a short, redacted summary in the run log at the end of this page.
-- **Unfixed findings stay private.** {{Private repository: file each real finding as an issue, once the owner agrees. | Public repository: report each real finding as a private GitHub security advisory, never an issue, and record only a count in the run log until it is fixed.}}
+- **Unfixed findings stay private.** {{Private repository: file each real finding as an issue, once the owner agrees, and close or move every finding issue before the repository's visibility changes. | Public or internal repository: report each real finding as a private draft GitHub security advisory, once the owner agrees, never an issue, and record only a count in the run log until it is fixed. Only the owner publishes the advisory or requests a CVE, after the fix.}}
 
 ## Setup (once)
 
 ADAPT is Linux only. On Windows it runs in Ubuntu under WSL2, and the local target runs in the same WSL2 distribution, so ADAPT reaches it on `127.0.0.1` (with WSL2's default NAT networking, WSL cannot reach a server bound to Windows' `127.0.0.1`).
 
 1. Make `docker` work inside WSL{{, for the local backend}}: either a Docker engine installed in WSL itself, or Docker Desktop with **Settings > Resources > WSL integration** turned on for the distribution.
-2. In WSL: clone ADAPT and check out the pinned commit, `{{ADAPT_COMMIT}}` (`git clone https://github.com/KenProle/adapt && git -C adapt checkout {{ADAPT_COMMIT}}`). Before moving the pin to a newer commit, read the diff of `install.sh` since the old one. Then run its `./install.sh` (Python, Java, ZAP, testssl.sh, nmap). It uses `sudo` for packages and for ZAP in `/opt`, so the owner runs it in a WSL terminal and types the password; an agent can't.
+2. In WSL: clone ADAPT and check out the pinned commit, `{{ADAPT_COMMIT}}` (`git clone https://github.com/KenProle/adapt && git -C adapt checkout {{ADAPT_COMMIT}}`). Before moving the pin to a newer commit, read the diff since the old one of `install.sh` and of everything it runs or downloads, and check that those downloads are pinned and verified. Then run its `./install.sh` (Python, Java, ZAP, testssl.sh, nmap). It uses `sudo` for packages and for ZAP in `/opt`, so the owner runs it in a WSL terminal and types the password; an agent can't.
 3. In WSL: clone {{PROJECT_NAME}} into the Linux file system (not under `/mnt/c`, which is slow) and install its dependencies ({{INSTALL_COMMAND}}). If the runtime is missing and there is no `sudo`, install the version the project pins (its CI or version file, never one from memory) into the home folder from the official release, checked against the published checksums.
 
 ## Run the local target
@@ -32,7 +32,7 @@ ADAPT is Linux only. On Windows it runs in Ubuntu under WSL2, and the local targ
 {{SCAN_TARGET_COMMAND}}
 ```
 
-{{SCAN_TARGET_COMMAND}} builds the app against the local backend (and refuses a backend address that is not `127.0.0.1` or `localhost`) and serves it on `http://127.0.0.1:{{PORT}}` with the same response headers production sends. {{When production's headers come from hosting config such as vercel.json or netlify.toml: a dev server or `vite preview` doesn't send them, so a small script serves the build with those headers: bound to 127.0.0.1, GET and HEAD only, no directory listing, no SPA fallback, and each request path mapped to a regular file inside the build folder (decoded, NUL and backslashes refused, resolved with realpath, nothing outside the folder's real path, symlinks included).}}
+{{SCAN_TARGET_COMMAND}} builds the app against the local backend (and refuses a backend address whose parsed hostname is not exactly `127.0.0.1`, `::1` or `localhost`) and serves it on `http://127.0.0.1:{{PORT}}` with the same response headers production sends. {{When production's headers come from hosting config such as vercel.json or netlify.toml: a dev server or `vite preview` doesn't send them, so a small script serves the build with those headers: bound to 127.0.0.1, GET and HEAD only, no directory listing, no SPA fallback, and each request path mapped to a regular file inside the build folder (decoded, NUL and backslashes refused, resolved with realpath and compared against the folder's real path plus a trailing separator, symlinks included).}}
 
 ## Configure ADAPT
 
@@ -74,7 +74,7 @@ testssl.sh --quiet -p -E {{each production host: the app's, and the backend's AP
 
 `curl -sI` shows the live headers (compare with the source of truth above; HSTS should be present). `testssl.sh -p -E` checks only the protocols and the cipher suites each protocol offers (ASVS 12.1.1: only TLS 1.2 and 1.3; 12.1.2: recommended suites). It still makes dozens of TLS connections per host, so run it at the cadence below, not in a loop.
 
-Do not run testssl.sh without `-p -E`: its default run adds client simulations and vulnerability probes, hundreds of connections, some deliberately malformed, against the hosting providers' shared servers. Run nothing else from ADAPT against production. Check the hosting providers' policies before ever doing a heavier scan of a hosted address.
+Do not run testssl.sh without `-p -E`: its default run adds client simulations and vulnerability probes, hundreds of connections, some deliberately malformed, against the hosting providers' shared servers. Run nothing else from ADAPT against production. A heavier scan of a hosted address is outside this runbook; only the owner decides on one, after reading the hosting providers' policies.
 
 ## How often
 
