@@ -1,6 +1,6 @@
 {
   "name": "asvs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OWASP ASVS 5.0 for a project: scope it into a matrix (every requirement automated, manual, N/A or gap), generate a deterministic Playwright security suite with a coverage check and a weekly read-only production run, and check each change against the matrix.",
   "author": {
     "name": "Ken Prole",

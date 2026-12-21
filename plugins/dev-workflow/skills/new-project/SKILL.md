@@ -108,6 +108,7 @@ If the project has third-party dependencies, add `.github/workflows/vulncheck.ym
 - Pin every action and tool to the latest release, checked live; comment each pin with "Pinned; upgrade deliberately".
 - Add `.github/dependabot.yml` for `github-actions` only, grouped, monthly, so action pins don't go stale.
 - Note in `docs/maintaining.md` (or CLAUDE.md without the `docs` step) that GitHub disables a schedule after 60 days without repository activity.
+- Keep it cheap (see the Actions minutes rule in the `claude-md` sections): run the job on `ubuntu-slim`, the 1-CPU runner, which bills a third of `ubuntu-latest` and is enough for an advisory check with no Docker; give it `timeout-minutes: 10`; and add a `concurrency` group keyed on the pull request number with `cancel-in-progress` only for pull requests, so a new push cancels the older run and runs on the default branch are never cancelled. Do the same for the project's CI workflow, and keep its slow setup (a database or service stack, a browser) in one job rather than starting it in several (kenprole/tally ADR 0024).
 
 ## 9. Claude Security PR gate (`security-scan`)
 

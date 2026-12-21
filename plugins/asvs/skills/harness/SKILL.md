@@ -47,7 +47,7 @@ Every place that needs this project's values is marked `TODO(asvs)`, and the doc
    - **The browser specs**: no CSP violation on any screen, hostile text renders as text on every screen that shows user text, sign-out leaves nothing in storage and the old refresh token is refused, sign-in uses PKCE, no token in any URL.
    - **The tags**: each test carries one `@asvs-<id>` per matrix row it proves, plus `@prod-safe` when it only reads with no credential beyond the publishable key. Test names start with their scenario id.
 3. Drop parts the project does not have (no OAuth: SEC-8; no Data API: SEC-4 and SEC-5 become tests of its own API), and change the matrix rows they would have proved.
-4. In CI, add the job from `snippets/ci-security-job.yml` (start only the stack services the suite needs). Check every action pin live and pin the latest release by SHA with a version comment; never keep a SHA from a template unchecked. Add the job to the default branch's required checks (and say if the plan doesn't enforce rulesets).
+4. In CI, add the job from `snippets/ci-security-job.yml` (start only the stack services the suite needs), or, when another CI job already starts the local stack, its steps to that job, so the stack starts once per run (Actions minutes). Check every action pin live and pin the latest release by SHA with a version comment; never keep a SHA from a template unchecked. Add the job to the default branch's required checks (and say if the plan doesn't enforce rulesets).
 
 ## 3. The production run (`production`)
 
