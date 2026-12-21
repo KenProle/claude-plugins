@@ -160,7 +160,7 @@ export function decide(rules, files, { tooBig = false, emptyDiff = false, fromFo
     if (actor === DEPENDABOT && onlyDependabotFiles(files)) {
       return {
         decision: 'skip-dependabot',
-        reason: 'Dependabot update of workflows or package files, covered by the vulnerability check and the pull request review',
+        reason: 'Dependabot update of workflows or the listed manifest files, left to the pull request review (and, for manifests, the vulnerability check)',
       }
     }
     return { decision: 'fail-no-token', reason: 'Dependabot pull requests cannot use the scan token' }
