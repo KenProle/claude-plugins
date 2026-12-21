@@ -1,7 +1,7 @@
 name: Security scan
 
 # Runs the Claude Security change scan on pull requests that touch security-sensitive files, and fails
-# on verified critical or high findings or on a scan that cannot vouch for itself ({{ADR_LINK}}). The job
+# on verified critical, high or medium findings or on a scan that cannot vouch for itself ({{ADR_LINK}}). The job
 # always finishes with a pass or a fail: a required check that never starts would block the merge
 # forever, so "no scan needed" is a step inside the job, not a path filter on the workflow.
 #
@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        # An explicit shell turns on pipefail, so `... | tee` below cannot hide a failing verdict.
+        # An explicit shell turns on pipefail, so a pipe in the steps below cannot hide a failing command.
         shell: bash
     steps:
       # Pinned; upgrade deliberately.
@@ -215,7 +215,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: echo "private=$(gh api "repos/$REPO" --jq .private 2> /dev/null || echo unknown)" >> "$GITHUB_OUTPUT"
+        run: |
+          private=$(gh api "repos/$REPO" --jq .private 2> /dev/null) || private=unknown
+          [ "$private" = true ] || private=false
+          echo "private=$private" >> "$GITHUB_OUTPUT"
 
       # Pinned; upgrade deliberately. The report may quote code and names any weakness found, so it is
       # uploaded only while the repository is private, where only people with access to it can read it; in
@@ -248,8 +251,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/verdict-gate"
           rm -rf -- "$RUNNER_TEMP/verdict.md"
           git --no-replace-objects show "$ref:.github/security-scan.mjs" > "$RUNNER_TEMP/verdict-gate/security-scan.mjs"
+          status=0
           "$NODE" "$RUNNER_TEMP/verdict-gate/security-scan.mjs" verdict --head "$HEAD_SHA" --merge-base "$MERGE_BASE" \
-            --mode scan.changes --effort medium . | tee "$RUNNER_TEMP/verdict.md" >> "$GITHUB_STEP_SUMMARY"
+            --mode scan.changes --effort medium . > "$RUNNER_TEMP/verdict.md" || status=$?
+          cat "$RUNNER_TEMP/verdict.md" >> "$GITHUB_STEP_SUMMARY"
+          # The last step reads this step output, set only when the program passed and said so, rather than
+          # the file, which the scan agent could have reached.
+          if [ "$status" -eq 0 ] && grep -q '^Result: \*\*passed\*\*' "$RUNNER_TEMP/verdict.md"; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
 
       # Every run must end with a known decision, and a scan with a verdict that said "passed". If the decide
       # or verdict step printed nothing (it failed, or a future edit made it exit without output), the job
@@ -259,11 +270,12 @@ jobs:
         env:
           DECISION: ${{ steps.decide.outputs.decision }}
           VERDICT: ${{ steps.verdict.outcome }}
+          PASSED: ${{ steps.verdict.outputs.passed }}
         run: |
           case "$DECISION" in
             skip|skip-dependabot|fail-no-token) ;;
             scan)
-              if [ "$VERDICT" != success ] || ! grep -q '^Result: \*\*passed\*\*' "$RUNNER_TEMP/verdict.md"; then
+              if [ "$VERDICT" != success ] || [ "$PASSED" != true ]; then
                 echo "::error title=Security scan::The scan has no passing verdict, so the check fails."
                 exit 1
               fi

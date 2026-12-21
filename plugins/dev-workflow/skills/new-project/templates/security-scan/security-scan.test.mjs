@@ -258,19 +258,26 @@ describe('verdict', () => {
     expect(() => findStamp(join(d, 'missing'))).toThrow(/no report/)
   })
 
-  it('a verified high or critical finding fails, with counts by severity', () => {
+  it('a verified critical, high or medium finding fails, with counts by severity', () => {
     const high = verdictOf(stamp((s) => void Object.assign(s.findings, { total: 1, high: 1 })))
     expect(high.ok).toBe(false)
-    expect(high.text).toContain('1 verified critical or high finding(s)')
+    expect(high.text).toContain('1 verified critical, high or medium finding(s)')
     expect(high.text).toContain('| 0 | 1 | 0 | 0 |')
     const critical = verdictOf(stamp((s) => void Object.assign(s.findings, { total: 1, critical: 1 })))
     expect(critical.ok).toBe(false)
   })
 
-  it('only medium findings pass, and are counted', () => {
+  it('a medium finding fails', () => {
     const r = verdictOf(stamp((s) => void Object.assign(s.findings, { total: 2, medium: 2 })))
-    expect(r.ok).toBe(true)
+    expect(r.ok).toBe(false)
+    expect(r.text).toContain('2 verified critical, high or medium finding(s)')
     expect(r.text).toContain('| 0 | 0 | 2 | 0 |')
+  })
+
+  it('only low findings pass, and are counted', () => {
+    const r = verdictOf(stamp((s) => void Object.assign(s.findings, { total: 3, low: 3 })))
+    expect(r.ok).toBe(true)
+    expect(r.text).toContain('| 0 | 0 | 0 | 3 |')
   })
 
   it('an unverified scan, or a researcher that did not return, fails', () => {
@@ -507,7 +514,8 @@ describe('workflow', () => {
     expect(upload).toContain("if: always() && steps.decide.outputs.decision == 'scan' && steps.visibility.outputs.private == 'true'\n")
     // Read live, since a re-run reuses the event payload's visibility.
     const visibility = step('Check the repository is still private')
-    expect(visibility).toContain('gh api "repos/$REPO" --jq .private 2> /dev/null || echo unknown')
+    expect(visibility).toContain('private=$(gh api "repos/$REPO" --jq .private 2> /dev/null) || private=unknown')
+    expect(visibility).toContain('[ "$private" = true ] || private=false')
     expect(WORKFLOW).not.toContain('github.event.repository.private')
     expect(upload).toContain('name: claude-security-report')
     expect(upload).toContain('retention-days: 14')
@@ -558,13 +566,18 @@ describe('workflow', () => {
     expect(check).toContain('DECISION: ${{ steps.decide.outputs.decision }}')
     expect(check).toContain('VERDICT: ${{ steps.verdict.outcome }}')
     expect(check).toContain('skip|skip-dependabot|fail-no-token) ;;')
-    expect(check).toContain(`if [ "$VERDICT" != success ] || ! grep -q '^Result: \\*\\*passed\\*\\*' "$RUNNER_TEMP/verdict.md"; then`)
+    expect(check).toContain('PASSED: ${{ steps.verdict.outputs.passed }}')
+    expect(check).toContain('if [ "$VERDICT" != success ] || [ "$PASSED" != true ]; then')
     expect(check.match(/exit 1/g)).toHaveLength(2)
     expect(step('Verdict')).toContain('        id: verdict\n')
     expect(step('Verdict')).toContain('rm -rf -- "$RUNNER_TEMP/verdict.md"')
-    // The file is removed and rewritten, so a stray or planted file is never read as a pass. This does not
-    // stop a subverted scan, which has Write on the runner and could also forge the stamp.
-    expect(step('Verdict')).toContain('| tee "$RUNNER_TEMP/verdict.md" >> "$GITHUB_STEP_SUMMARY"')
+    // The pass is a step output set only when the program exited 0 and said passed, not a file the scan
+    // agent could reach. This does not stop a subverted scan, which could also forge the stamp.
+    const verdict = step('Verdict')
+    expect(verdict).toContain('. > "$RUNNER_TEMP/verdict.md" || status=$?')
+    expect(verdict).toContain(`if [ "$status" -eq 0 ] && grep -q '^Result: \\*\\*passed\\*\\*' "$RUNNER_TEMP/verdict.md"; then`)
+    expect(verdict).toContain('echo "passed=true" >> "$GITHUB_OUTPUT"')
+    expect(verdict).toContain('exit "$status"')
   })
 
   it('only an empty list from a trusted diff is passed on as no change', () => {

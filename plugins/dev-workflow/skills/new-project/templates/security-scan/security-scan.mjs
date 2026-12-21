@@ -352,8 +352,9 @@ export function judge(s, want) {
   }
   const gap = incompleteProblem(s)
   if (gap) return { ok: false, why: gap }
-  const blocking = f.critical + f.high
-  if (blocking > 0) return { ok: false, why: `${blocking} verified critical or high finding(s)` }
+  // Medium blocks too: a planted stored XSS in Tally's rollout was rated medium (owner's decision, 2026-12-21).
+  const blocking = f.critical + f.high + f.medium
+  if (blocking > 0) return { ok: false, why: `${blocking} verified critical, high or medium finding(s)` }
   return { ok: true, why: '' }
 }
 
@@ -372,14 +373,14 @@ export function verdictReport(s, want) {
   const v = s.verification
   const older = isCount(f.older_than_the_change) ? f.older_than_the_change : 0
   let text = ok
-    ? '## Security scan\n\nResult: **passed** - the scan reported no critical or high findings that survived verification.\n\n'
+    ? '## Security scan\n\nResult: **passed** - the scan reported no critical, high or medium findings that survived verification.\n\n'
     : // judge() builds `why` from fixed text and quoted() scan text, so it goes in as it is.
       `## Security scan\n\nResult: **failed** - ${why}.\n\n`
   text += `| Critical | High | Medium | Low |\n| ---: | ---: | ---: | ---: |\n| ${f.critical} | ${f.high} | ${f.medium} | ${f.low} |\n\n`
   if (older > 0) text += `${older} of these finding(s) predate this change; they count like the others.\n\n`
   text += `Scanned commit \`${commit}\` at ${effort} effort. Verification: ${quoted(v.status)}, ${v.researchers_returned} of ${v.researchers_dispatched} researchers returned.\n\n`
   text +=
-    'The findings are in the `claude-security-report` artifact of this run (private repositories only). Medium and low findings do not block the merge. ' +
+    'The findings are in the `claude-security-report` artifact of this run (private repositories only). Low findings do not block the merge. ' +
     'A clean result is a model reading of the change, not proof that it is safe, and it does not replace the code and security reviews.\n'
   return { ok, text }
 }
