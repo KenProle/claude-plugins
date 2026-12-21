@@ -1,7 +1,7 @@
 ---
 name: new-project
-description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace, a daily vulnerability check, GitHub merge settings, a first threat model and OWASP ASVS security verification - adapted to the project's language and stack.
-argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | github | threat-model | asvs]"
+description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace, a daily vulnerability check, GitHub merge settings, a first threat model, OWASP ASVS security verification and a periodic ADAPT (OWASP ZAP) scan - adapted to the project's language and stack.
+argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | github | threat-model | asvs | scan]"
 disable-model-invocation: true
 ---
 
@@ -21,7 +21,7 @@ Find out and show the user, briefly:
 - The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`).
 - Whether the working tree is clean and the default branch matches its remote.
 
-Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, GitHub merge settings and ruleset, threat model, ASVS security verification.
+Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, GitHub merge settings and ruleset, threat model, ASVS security verification, periodic ADAPT scan (only offered for a project that serves a web app).
 
 ## 1. Work on a branch
 
@@ -130,6 +130,19 @@ Records which OWASP ASVS 5.0 requirements the project meets and proves the testa
 - Offer `/asvs:harness` next, as its own PR: it adds dependencies (`@playwright/test`, the `supabase` CLI), a CI job and the weekly read-only run against production. The weekly run is part of the default setup (Ken's standard, 2026-12-20): include it once the app has a production address, and leave it out only if the user says so. It needs no secret, only that address. In a public repository it skips itself (its failures would publish weaknesses), so say so and recommend running it from a private repository. For a project that isn't built or deployed yet, file one issue for the suite and one for the weekly run, tied to the first feature with sign-in or data and to the first deploy.
 - `/dev-workflow:review-pr` runs `/asvs:check-change` on every PR once the matrix exists.
 
-## 12. Finish
+## 12. Periodic ADAPT scan (`scan`)
+
+A manual scan of the running app with [ADAPT](https://github.com/KenProle/adapt) (OWASP ZAP, testssl.sh, nmap, wig), plus read-only header and TLS checks of production. Offer it only for a project that serves a web app; run it after the threat model and the `asvs` step, which it links to. Learned on Tally (2026-12-21); its runbook is the worked example.
+
+- Copy `templates/security-scan.md` (in this skill's folder) to `docs/security/adapt.md` (or `SECURITY_SCAN.md` at the root without the `docs` step), filled in for this stack. Fill the "Reading the results" table from the survey: which ADAPT areas are real here and which don't apply (for example the login tests when sign-in is OAuth only, cookie checks when the session lives in browser storage, TLS on an `http://` local target). With the `docs` step, add the doc's row to `docs/README.md` and a pointer in `docs/maintaining.md`.
+- ADAPT is pinned to commit `d018db8bd64cf1f43e68a83aa9e076fc8ff80539` (2026-12-01, the commit Tally's first run used); fill `{{ADAPT_COMMIT}}` with it. Check live that the commit still exists and whether a newer one is worth moving to; move only after reading the diff of `install.sh` and of everything it runs or downloads (and checking that those downloads are pinned and verified), since the owner runs it with `sudo`. Never pick a commit from memory.
+- Findings: the survey's repository visibility decides the template's "Unfixed findings stay private" rule; treat `INTERNAL` like public. In a private repository a real finding becomes an issue only if the user agrees. In a public or internal one it becomes a private draft security advisory, also only once the user agrees (`gh api -X POST repos/<owner>/<repo>/security-advisories --input <json file>`, with `summary`, `description` and `vulnerabilities`), never an issue, and the committed run log records only a count until it is fixed. Never publish an advisory or request a CVE: the owner does that after the fix. Before a repository's visibility changes, check that no finding issue is still open.
+- The scan target is always local, with a disposable backend. If production's response headers come from hosting config (`vercel.json`, `netlify.toml`, `_headers`), the dev server and `vite preview` don't send them, so the target needs a small script that serves the build with those headers: bound to 127.0.0.1, GET and HEAD only, no directory listing, no SPA fallback, each request path mapped to a regular file inside the build folder (decoded, NUL and backslashes refused, resolved with `realpath` and compared against the folder's real path plus a trailing separator, symlinks included), and refusing a backend address that isn't local (parse the URL and compare its hostname exactly with `127.0.0.1`, `::1` or `localhost`, never a string prefix). Load `/sec-context:guide` (subprocesses, file paths) before writing it, start child processes without a shell, and give it a script entry such as `npm run scan:target`. With the `asvs` harness, reuse the server it already has.
+- Production gets only `curl -sI` and `testssl.sh --quiet -p -E` against each production host. Never the spider, the active scan or the testssl default run, and never a hosted preview as the scan target: those hit the hosting providers' shared servers hundreds of times and can write data. With the `asvs` step, record the TLS results in rows 12.1.1 and 12.1.2 of the matrix.
+- The first run happens on the owner's machine, not in CI: ADAPT is Linux only (WSL2 on Windows, with the local target in the same distribution) and its `install.sh` needs the owner's `sudo` password, so ask the owner to run it. Set `nmap_script_ports` to the target's port. Record the ADAPT commit and ZAP version in the run log, and keep the raw results out of the repository.
+- For a single-page app, say in the doc that ZAP's standard spider reaches only the static files; offer an issue for a deeper scan (Ajax Spider or seeded routes, and a test session on the local backend), saying the Ajax Spider and the active scan stay limited to the local target's origin, since the Ajax Spider's browser follows links to other sites.
+- Cadence, recorded in the doc: monthly, and before a release that changes sign-in, access control, the security headers or the CSP. For a project that isn't deployed yet, file an issue for the first run, tied to the first deploy.
+
+## 13. Finish
 
 Open the PR, then run `/dev-workflow:review-pr <N>` (the CLAUDE.md and workflow changes are not docs-only). Summarize what was set up, what was skipped and why, and anything the user must still do themselves (for example enabling GitHub Pages, adding secrets, or installing the plugins in other clones).
