@@ -17,6 +17,8 @@ This is the project's one dependency policy{{OPENSPEC_POLICY_POINTER}}. A short 
 
 Where dependencies are declared, and how they are pinned: {{DEPENDENCY_FILES}}.
 
+The plugin marketplaces in `.claude/settings.json` are deliberately unpinned: `kenprole-plugins` is the owner's own repository, and `claude-plugins-official` is Anthropic's, enabled for `security-guidance` only so its fixes arrive without a manual bump. Enable nothing else from `claude-plugins-official` without the same review, and pin both to a reviewed `ref` if outside contributors join.
+
 - Minimize third-party dependencies to reduce ongoing updates and maintenance. Prefer {{STDLIB}}, platform APIs, or what the project already has when they meet the requirements.
 - Add a library only when its benefits justify its ongoing maintenance, security and upgrade costs, and record that justification ({{JUSTIFICATION_PLACE}}). For simple, narrowly scoped functionality, consider a small local implementation when it is easier to maintain and verify. For security-sensitive functionality, especially cryptography, authentication, and complex parsing, use or retain established libraries or vetted platform APIs rather than hand-rolling replacements. Retain other specialized libraries when replacement would increase security, correctness, or maintenance risk.
 - Inspect the resolved transitive dependency tree before adding or upgrading a library ({{TREE_COMMAND}}). Prefer suitable options with fewer transitive dependencies, and avoid bringing in large dependency trees for functionality the project barely uses. Explain why any substantial increase is necessary and assess its update burden.
