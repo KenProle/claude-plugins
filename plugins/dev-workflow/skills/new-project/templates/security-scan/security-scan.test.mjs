@@ -481,10 +481,10 @@ describe('workflow', () => {
   })
 
   it('permissions are contents: read everywhere, plus pull-requests: read for the scan job only', () => {
-    expect(WORKFLOW).toContain('\npermissions:\n  contents: read\n\n')
+    expect(WORKFLOW).toContain('\npermissions:\n  contents: read\n\nconcurrency:')
     expect(WORKFLOW).toContain('    name: Security scan\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    permissions:\n      contents: read\n      pull-requests: read\n    defaults:\n')
-    expect(WORKFLOW.match(/^\s*permissions:/gm)).toHaveLength(2)
-    expect(WORKFLOW.match(/pull-requests: read/g)).toHaveLength(1)
+    expect(WORKFLOW.match(/^\s*["']?permissions["']?\s*:/gm)).toHaveLength(2)
+    expect(WORKFLOW.match(/["']?pull-requests["']?\s*:/g)).toHaveLength(1)
     expect(WORKFLOW).not.toMatch(/:\s*['"]?write/)
   })
 
