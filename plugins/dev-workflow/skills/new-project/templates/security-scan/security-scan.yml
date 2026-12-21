@@ -190,6 +190,9 @@ jobs:
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
           # A re-run with debug logging would make the action print the agent's full output to the log.
           ACTIONS_STEP_DEBUG: "false"
+          # Keep Anthropic's security-guidance plugin, which the project's settings may enable, out of the step
+          # that holds the token: its hooks pip-install unpinned packages and add their own model reviews.
+          SECURITY_GUIDANCE_DISABLE: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}

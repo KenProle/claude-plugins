@@ -1,9 +1,12 @@
 <!-- Template for /dev-workflow:new-project (plugins step). Becomes .claude/claude-security-guidance.md, which
-     Anthropic's security-guidance plugin adds to every model review it runs (end-of-turn and commit reviews).
+     Anthropic's security-guidance plugin adds to its end-of-turn diff review (not, today, to the agentic
+     commit review), in sessions whose working folder is in the repository.
      Fill every {{…}} from the survey, the CLAUDE.md "Security-sensitive areas" and, later, the threat model.
      Every line must be true of this code. Delete a section that doesn't apply rather than leave it vague.
-     Keep the file under 8 KB (the plugin's cap) and delete this comment. Guidance only adds checks: it cannot
-     silence a built-in finding. -->
+     Write checks, never exclusions ("X is safe, don't flag it"): the reviewer honours exclusions, so they can
+     hide findings, and an edit to this file is a security-relevant change. In a public repository, don't
+     describe a weakness that isn't fixed yet. Keep it well under 8 KB, a budget shared with any user-wide
+     ~/.claude/claude-security-guidance.md, and delete this comment. -->
 # Security guidance for {{PROJECT_NAME}}
 
 {{One paragraph: what the project is, where it runs, and its trust boundary. Say what keeps one user's or tenant's data from another (for example database row-level security, a server-side authorization layer, OS permissions), and who counts as an attacker (for example any signed-in user who isn't a member, anyone who can open a pull request, input files from the network).}}
