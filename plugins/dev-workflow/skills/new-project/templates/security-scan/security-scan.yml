@@ -101,20 +101,21 @@ jobs:
           # base.
           # Taken here, before the scan agent runs.
           echo "merge_base=$(git --no-replace-objects merge-base "$BASE_SHA" "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
-          # NUL-separated so odd file names stay whole. If the list cannot be trusted, --list-failed says so
-          # and the change is scanned; an empty list from a trusted `git diff` means the change is already in
-          # the base. Not trusted: a failed diff, or more than one merge base (the three-dot diff then
-          # picks one base, and an empty list can hide a merge that still changes the base).
+          # NUL-separated so odd file names stay whole. A list that cannot be trusted is left empty, and an
+          # empty list is scanned. Not trusted: a failed diff, or more than one merge base (the three-dot
+          # diff then picks one base, and an empty list can hide a merge that still changes the base). Only
+          # an empty list from a trusted diff is passed on as --empty-diff, and passes.
           # --ignore-submodules=none lists a submodule bump that .gitmodules says to ignore, and
           # --no-renames lists both paths of a move, so moving a sensitive file into docs/ or a test file
           # cannot hide it.
-          list_failed=()
+          empty_diff=()
           bases=$(git --no-replace-objects merge-base --all "$BASE_SHA" "$HEAD_SHA" | wc -l) || bases=0
-          if [ "$bases" -ne 1 ] || ! git --no-replace-objects diff --ignore-submodules=none --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed.z"; then
+          if [ "$bases" -eq 1 ] && git --no-replace-objects diff --ignore-submodules=none --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed.z"; then
+            [ -s "$RUNNER_TEMP/changed.z" ] || empty_diff=(--empty-diff)
+          else
             : > "$RUNNER_TEMP/changed.z"
-            list_failed=(--list-failed)
           fi
-          "$NODE" "$RUNNER_TEMP/gate/security-scan.mjs" decide "${list_failed[@]}" \
+          "$NODE" "$RUNNER_TEMP/gate/security-scan.mjs" decide "${empty_diff[@]}" \
             --paths "$RUNNER_TEMP/gate/security-scan-paths.txt" \
             --repo "$REPO" --head-repo "$HEAD_REPO" --author "$PR_AUTHOR" --actor "$RUN_ACTOR" \
             < "$RUNNER_TEMP/changed.z" | tee -a "$GITHUB_OUTPUT"
@@ -206,12 +207,22 @@ jobs:
             --allowedTools "Bash Read Write Edit Glob Grep Workflow Agent"
             --disallowedTools "Read(//proc/**)"
 
+      # The event payload keeps the visibility the run started with, and a re-run reuses it, so read the
+      # repository's visibility now. Anything but a clear "true" means no upload.
+      - name: Check the repository is still private
+        id: visibility
+        if: always() && steps.decide.outputs.decision == 'scan'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: echo "private=$(gh api "repos/$REPO" --jq .private 2> /dev/null || echo unknown)" >> "$GITHUB_OUTPUT"
+
       # Pinned; upgrade deliberately. The report may quote code and names any weakness found, so it is
       # uploaded only while the repository is private, where only people with access to it can read it; in
       # a public repository an artifact would publish weaknesses before they are fixed. The scan agent
       # writes it, so it is only as trustworthy as the scan.
       - name: Upload the scan report
-        if: always() && steps.decide.outputs.decision == 'scan' && github.event.repository.private
+        if: always() && steps.decide.outputs.decision == 'scan' && steps.visibility.outputs.private == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: claude-security-report

@@ -127,17 +127,19 @@ function onlyDependabotFiles(files) {
  * Applies the path list, then the fork and Dependabot rules. Returns { decision, reason } where decision is scan, skip,
  * skip-dependabot or fail-no-token. Both values are fixed strings or text from our own path list.
  */
-export function decide(rules, files, { tooBig = false, listFailed = false, fromFork = false, author = '', actor = '' } = {}) {
+export function decide(rules, files, { tooBig = false, emptyDiff = false, fromFork = false, author = '', actor = '' } = {}) {
   let decision
   let reason
-  if (listFailed || tooBig || files.some((f) => Buffer.byteLength(f) > MAX_PATH_BYTES)) {
+  if (files.length === 0 && emptyDiff && !tooBig) {
+    // The workflow ran a diff it trusts and it listed nothing: the branch changes nothing relative to
+    // where it parted from the base, so there is nothing to scan (a scan of an empty diff could never
+    // pass). Only the workflow's positive word counts: an empty list on its own is scanned, so an older or
+    // edited workflow that leaves the list empty fails closed.
+    return { decision: 'skip', reason: 'the pull request changes no file' }
+  } else if (files.length === 0 || tooBig || files.some((f) => Buffer.byteLength(f) > MAX_PATH_BYTES)) {
     // A list that cannot be read is never a reason to skip.
     decision = 'scan'
     reason = 'the changed files could not be listed'
-  } else if (files.length === 0) {
-    // `git diff` ran and listed nothing: the branch's changes already reached the base, so there is
-    // nothing to scan (a scan of an empty diff could never pass).
-    return { decision: 'skip', reason: 'the pull request changes no file' }
   } else {
     decision = 'skip'
     reason = 'no security-sensitive file changed'
@@ -174,8 +176,8 @@ function runDecide(args, stdin, out) {
       paths: { type: 'string', default: DEFAULT_PATHS },
       repo: { type: 'string', default: '' },
       'head-repo': { type: 'string', default: '' },
-      // Set by the workflow when `git diff` itself failed, so an empty list is not read as "no change".
-      'list-failed': { type: 'boolean', default: false },
+      // Set by the workflow only when a diff it trusts listed nothing; without it an empty list is scanned.
+      'empty-diff': { type: 'boolean', default: false },
       author: { type: 'string', default: '' },
       actor: { type: 'string', default: '' },
     },
@@ -191,7 +193,7 @@ function runDecide(args, stdin, out) {
   const fromFork = values['head-repo'].toLowerCase() !== values.repo.toLowerCase()
   const { decision, reason } = decide(rules, files, {
     tooBig,
-    listFailed: values['list-failed'],
+    emptyDiff: values['empty-diff'],
     fromFork,
     author: values.author,
     actor: values.actor,

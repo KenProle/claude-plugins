@@ -94,8 +94,8 @@ describe('decide', () => {
   })
 
   it('a list that cannot be trusted is scanned', () => {
-    expect(decide(RULES, [], { ...SAME, listFailed: true }).decision).toBe('scan')
-    expect(decide(RULES, ['docs/a.md'], { ...SAME, listFailed: true }).decision).toBe('scan')
+    expect(decideFor([]).decision).toBe('scan')
+    expect(decide(RULES, [], { ...SAME, tooBig: true, emptyDiff: true }).decision).toBe('scan')
     expect(decide(RULES, ['docs/a.md'], { ...SAME, tooBig: true }).decision).toBe('scan')
     expect(decideFor(['docs/' + 'a'.repeat(5000) + '.md']).decision).toBe('scan')
   })
@@ -115,8 +115,10 @@ describe('decide', () => {
   })
 
   it('a pull request whose changes are already in the base passes without a scan', () => {
-    expect(decideFor([])).toEqual({ decision: 'skip', reason: 'the pull request changes no file' })
-    expect(decideFor([], { ...SAME, fromFork: true }).decision).toBe('skip')
+    expect(decide(RULES, [], { ...SAME, emptyDiff: true })).toEqual({ decision: 'skip', reason: 'the pull request changes no file' })
+    expect(decide(RULES, [], { ...SAME, fromFork: true, emptyDiff: true }).decision).toBe('skip')
+    // The flag says only that the list is empty; with files listed it changes nothing.
+    expect(decide(RULES, ['.claude/settings.json'], { ...SAME, emptyDiff: true }).decision).toBe('scan')
   })
 
   it('a file no line matches is scanned', () => {
@@ -386,7 +388,13 @@ describe('verdict', () => {
   it('the command line still acts when run through a symlink', () => {
     const d = tempDir()
     const link = join(d, 'gate.mjs')
-    symlinkSync(join(ROOT, '.github/security-scan.mjs'), link)
+    try {
+      symlinkSync(join(ROOT, '.github/security-scan.mjs'), link)
+    } catch (e) {
+      // Windows without Developer Mode cannot make symlinks; the check still runs on Linux in CI.
+      if (e.code === 'EPERM' && process.platform === 'win32') return
+      throw e
+    }
     const r = spawnSync(process.execPath, [link, 'verdict', '--head', HEAD, '--merge-base', MERGE_BASE, '--mode', 'scan.changes', '--effort', 'medium', d], { encoding: 'utf8' })
     expect(r.status).toBe(1)
     expect(r.stdout).toContain('the scan wrote no revision stamp')
@@ -496,7 +504,11 @@ describe('workflow', () => {
 
   it('the report is uploaded even when the job fails, and only from a private repository', () => {
     const upload = step('Upload the scan report')
-    expect(upload).toContain("if: always() && steps.decide.outputs.decision == 'scan' && github.event.repository.private\n")
+    expect(upload).toContain("if: always() && steps.decide.outputs.decision == 'scan' && steps.visibility.outputs.private == 'true'\n")
+    // Read live, since a re-run reuses the event payload's visibility.
+    const visibility = step('Check the repository is still private')
+    expect(visibility).toContain('gh api "repos/$REPO" --jq .private 2> /dev/null || echo unknown')
+    expect(WORKFLOW).not.toContain('github.event.repository.private')
     expect(upload).toContain('name: claude-security-report')
     expect(upload).toContain('retention-days: 14')
   })
@@ -555,12 +567,12 @@ describe('workflow', () => {
     expect(step('Verdict')).toContain('| tee "$RUNNER_TEMP/verdict.md" >> "$GITHUB_STEP_SUMMARY"')
   })
 
-  it('a list that cannot be trusted is passed on, not read as an empty change', () => {
+  it('only an empty list from a trusted diff is passed on as no change', () => {
     const decideStep = step('Decide whether to scan')
-    expect(decideStep).toContain('list_failed=(--list-failed)')
-    expect(decideStep).toContain('decide "${list_failed[@]}"')
+    expect(decideStep).toContain('[ -s "$RUNNER_TEMP/changed.z" ] || empty_diff=(--empty-diff)')
+    expect(decideStep).toContain('decide "${empty_diff[@]}"')
     expect(decideStep).toContain('merge-base --all "$BASE_SHA" "$HEAD_SHA" | wc -l) || bases=0')
-    expect(decideStep).toContain('if [ "$bases" -ne 1 ] || ! git --no-replace-objects diff --ignore-submodules=none --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA"')
+    expect(decideStep).toContain('if [ "$bases" -eq 1 ] && git --no-replace-objects diff --ignore-submodules=none --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA"')
   })
 
   it('a debug re-run cannot make the action print the full output', () => {
