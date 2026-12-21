@@ -549,7 +549,9 @@ describe('workflow', () => {
     expect(check).toContain(`if [ "$VERDICT" != success ] || ! grep -q '^Result: \\*\\*passed\\*\\*' "$RUNNER_TEMP/verdict.md"; then`)
     expect(check.match(/exit 1/g)).toHaveLength(2)
     expect(step('Verdict')).toContain('        id: verdict\n')
-    // tee without -a: a file the scan agent planted earlier is overwritten, never read as a pass.
+    expect(step('Verdict')).toContain('rm -rf -- "$RUNNER_TEMP/verdict.md"')
+    // The file is removed and rewritten, so a stray or planted file is never read as a pass. This does not
+    // stop a subverted scan, which has Write on the runner and could also forge the stamp.
     expect(step('Verdict')).toContain('| tee "$RUNNER_TEMP/verdict.md" >> "$GITHUB_STEP_SUMMARY"')
   })
 

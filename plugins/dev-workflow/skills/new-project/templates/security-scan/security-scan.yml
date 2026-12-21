@@ -235,6 +235,7 @@ jobs:
           # which could also forge the stamp itself.
           if [ "$GATE_SOURCE" = base ]; then ref="$BASE_SHA"; else ref="$HEAD_SHA"; fi
           mkdir -p "$RUNNER_TEMP/verdict-gate"
+          rm -rf -- "$RUNNER_TEMP/verdict.md"
           git --no-replace-objects show "$ref:.github/security-scan.mjs" > "$RUNNER_TEMP/verdict-gate/security-scan.mjs"
           "$NODE" "$RUNNER_TEMP/verdict-gate/security-scan.mjs" verdict --head "$HEAD_SHA" --merge-base "$MERGE_BASE" \
             --mode scan.changes --effort medium . | tee "$RUNNER_TEMP/verdict.md" >> "$GITHUB_STEP_SUMMARY"
