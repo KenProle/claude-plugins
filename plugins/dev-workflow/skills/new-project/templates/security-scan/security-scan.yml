@@ -190,6 +190,10 @@ jobs:
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
           # A re-run with debug logging would make the action print the agent's full output to the log.
           ACTIONS_STEP_DEBUG: "false"
+          # Keep Anthropic's security-guidance plugin, which the project's settings may enable, out of the step
+          # that holds the token (its hooks pip-install unpinned packages and add their own model reviews): the
+          # --settings flag below turns it off, outranking the project's settings; this is its own kill switch.
+          SECURITY_GUIDANCE_DISABLE: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -206,6 +210,7 @@ jobs:
             --permission-mode acceptEdits
             --allowedTools "Bash Read Write Edit Glob Grep Workflow Agent"
             --disallowedTools "Read(//proc/**)"
+            --settings '{"enabledPlugins":{"security-guidance@claude-plugins-official":false}}'
 
       # The event payload keeps the visibility the run started with, and a re-run reuses it, so read the
       # repository's visibility now. Anything but a clear "true" means no upload.
