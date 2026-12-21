@@ -1,7 +1,7 @@
 # Template from the asvs plugin: the job to add under `jobs:` in the CI workflow that runs on pull requests.
 # If CI already starts the local Supabase stack in another job (for pgTAP or end-to-end tests), add these steps to
 # that job instead: starting the stack takes about 70 s, and on GitHub Free each job's minutes count against the
-# account's monthly allowance (kenprole/tally ADR 0024 runs every suite in one `Build` job).
+# account's monthly allowance. Only into a job with no secrets, contents: read and no path skip; see the harness skill, step 4.
 # TODO(asvs): check each pinned action live and pin the latest release by SHA (dependency policy); never keep a SHA from this template unchecked. Add the job name to the default branch's required checks.
   # Security tests (SEC-10): the Playwright suite against the
   # local Supabase stack and the built app served with the vercel.json headers, then the ASVS coverage check.
