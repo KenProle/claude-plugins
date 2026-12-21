@@ -437,7 +437,8 @@ function main() {
 }
 
 // Node resolves symlinks in import.meta.url, so the script's own path is resolved the same way: run
-// through a symlink it must still act, never exit 0 having printed nothing (the workflow also fails then).
+// through a symlink it must still act, never exit 0 having printed nothing. The workflow's last step also
+// fails a run with no decision, or a scan without a printed "passed" verdict.
 const invokedAs = (() => {
   try {
     return process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : ''

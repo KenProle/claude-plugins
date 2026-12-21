@@ -443,7 +443,7 @@ describe('workflow', () => {
   })
 
   it('a moved file lists its old path as well, and file names stay whole', () => {
-    expect(step('Decide whether to scan')).toContain('git diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA"')
+    expect(step('Decide whether to scan')).toContain('diff --ignore-submodules=none --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA"')
   })
 
   it('the job stops after 45 minutes', () => {
@@ -540,18 +540,29 @@ describe('workflow', () => {
     expect(WORKFLOW.indexOf('- name: Decide whether to scan')).toBeLessThan(WORKFLOW.indexOf('- name: Claude Security change scan'))
   })
 
-  it('a run that made no decision fails', () => {
+  it('a run that made no decision, or a scan with no passing verdict, fails', () => {
     const check = step('Check the gate decided')
     expect(check).toContain('if: always()\n')
     expect(check).toContain('DECISION: ${{ steps.decide.outputs.decision }}')
-    expect(check).toContain('scan|skip|skip-dependabot|fail-no-token) ;;')
-    expect(check).toContain('exit 1')
+    expect(check).toContain('VERDICT: ${{ steps.verdict.outcome }}')
+    expect(check).toContain('skip|skip-dependabot|fail-no-token) ;;')
+    expect(check).toContain(`if [ "$VERDICT" != success ] || ! grep -q '^Result: \\*\\*passed\\*\\*' "$RUNNER_TEMP/verdict.md"; then`)
+    expect(check.match(/exit 1/g)).toHaveLength(2)
+    expect(step('Verdict')).toContain('        id: verdict\n')
+    // tee without -a: a file the scan agent planted earlier is overwritten, never read as a pass.
+    expect(step('Verdict')).toContain('| tee "$RUNNER_TEMP/verdict.md" >> "$GITHUB_STEP_SUMMARY"')
   })
 
-  it('a failed git diff is passed on, not read as an empty change', () => {
+  it('a list that cannot be trusted is passed on, not read as an empty change', () => {
     const decideStep = step('Decide whether to scan')
     expect(decideStep).toContain('list_failed=(--list-failed)')
     expect(decideStep).toContain('decide "${list_failed[@]}"')
+    expect(decideStep).toContain('merge-base --all "$BASE_SHA" "$HEAD_SHA" | wc -l) || bases=0')
+    expect(decideStep).toContain('if [ "$bases" -ne 1 ] || ! git --no-replace-objects diff --ignore-submodules=none --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA"')
+  })
+
+  it('a debug re-run cannot make the action print the full output', () => {
+    expect(step('Claude Security change scan')).toContain('ACTIONS_STEP_DEBUG: "false"\n')
   })
 
   it('setup-node caches nothing on either runner', () => {

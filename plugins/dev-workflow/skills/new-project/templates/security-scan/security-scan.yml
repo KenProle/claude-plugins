@@ -101,12 +101,16 @@ jobs:
           # base.
           # Taken here, before the scan agent runs.
           echo "merge_base=$(git --no-replace-objects merge-base "$BASE_SHA" "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
-          # NUL-separated so odd file names stay whole. If the list cannot be produced, --list-failed says so
-          # and the change is scanned; an empty list from a working `git diff` means the change is already in
-          # the base. --no-renames lists both paths of a move, so moving a sensitive file into docs/ or a
-          # test file cannot hide it.
+          # NUL-separated so odd file names stay whole. If the list cannot be trusted, --list-failed says so
+          # and the change is scanned; an empty list from a trusted `git diff` means the change is already in
+          # the base. Not trusted: a failed diff, or more than one merge base (the three-dot diff then
+          # picks one base, and an empty list can hide a merge that still changes the base).
+          # --ignore-submodules=none lists a submodule bump that .gitmodules says to ignore, and
+          # --no-renames lists both paths of a move, so moving a sensitive file into docs/ or a test file
+          # cannot hide it.
           list_failed=()
-          if ! git diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed.z"; then
+          bases=$(git --no-replace-objects merge-base --all "$BASE_SHA" "$HEAD_SHA" | wc -l) || bases=0
+          if [ "$bases" -ne 1 ] || ! git --no-replace-objects diff --ignore-submodules=none --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed.z"; then
             : > "$RUNNER_TEMP/changed.z"
             list_failed=(--list-failed)
           fi
@@ -183,6 +187,8 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         env:
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          # A re-run with debug logging would make the action print the agent's full output to the log.
+          ACTIONS_STEP_DEBUG: "false"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -214,6 +220,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Verdict
+        id: verdict
         if: always() && steps.decide.outputs.decision == 'scan'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -230,17 +237,25 @@ jobs:
           mkdir -p "$RUNNER_TEMP/verdict-gate"
           git --no-replace-objects show "$ref:.github/security-scan.mjs" > "$RUNNER_TEMP/verdict-gate/security-scan.mjs"
           "$NODE" "$RUNNER_TEMP/verdict-gate/security-scan.mjs" verdict --head "$HEAD_SHA" --merge-base "$MERGE_BASE" \
-            --mode scan.changes --effort medium . | tee -a "$GITHUB_STEP_SUMMARY"
+            --mode scan.changes --effort medium . | tee "$RUNNER_TEMP/verdict.md" >> "$GITHUB_STEP_SUMMARY"
 
-      # Every run must end with a known decision. If the decide step printed none (it failed, or a future
-      # edit made it exit without output), no step above ran, and the job would otherwise pass unscanned.
+      # Every run must end with a known decision, and a scan with a verdict that said "passed". If the decide
+      # or verdict step printed nothing (it failed, or a future edit made it exit without output), the job
+      # would otherwise pass unscanned or unjudged.
       - name: Check the gate decided
         if: always()
         env:
           DECISION: ${{ steps.decide.outputs.decision }}
+          VERDICT: ${{ steps.verdict.outcome }}
         run: |
           case "$DECISION" in
-            scan|skip|skip-dependabot|fail-no-token) ;;
+            skip|skip-dependabot|fail-no-token) ;;
+            scan)
+              if [ "$VERDICT" != success ] || ! grep -q '^Result: \*\*passed\*\*' "$RUNNER_TEMP/verdict.md"; then
+                echo "::error title=Security scan::The scan has no passing verdict, so the check fails."
+                exit 1
+              fi
+              ;;
             *)
               echo "::error title=Security scan::The gate made no decision, so the check fails rather than passes."
               exit 1
