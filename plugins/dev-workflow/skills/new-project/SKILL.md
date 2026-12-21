@@ -18,7 +18,7 @@ Find out and show the user, briefly:
 - Language(s), package managers and their manifest and lock files, supported runtime versions, how the project is built, tested and distributed (binaries, container image, library, web app), and its license (`LICENSE`; if none, ask, don't pick one).
 - Whether a CLAUDE.md, `.claude/settings.json`, `openspec/`, `docs/`, `.github/workflows/`, `.github/pull_request_template.md` or a README already exist, and what they say.
 - Whether the project has a database with migrations, and how schema changes reach production today (by hand, a workflow, or the platform).
-- The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`).
+- The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`; for a personal account's plan, `gh api user --jq .plan.name` when `gh` is signed in as the owner; for an organization, ask the owner).
 - Whether the working tree is clean and the default branch matches its remote.
 
 Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, Claude Security PR gate, GitHub merge settings and ruleset, threat model, ASVS security verification, periodic ADAPT scan (only offered for a project that serves a web app).
@@ -108,6 +108,15 @@ If the project has third-party dependencies, add `.github/workflows/vulncheck.ym
 - Pin every action and tool to the latest release, checked live; comment each pin with "Pinned; upgrade deliberately".
 - Add `.github/dependabot.yml` for `github-actions` only, grouped, monthly, so action pins don't go stale.
 - Note in `docs/maintaining.md` (or CLAUDE.md without the `docs` step) that GitHub disables a schedule after 60 days without repository activity.
+- Keep it cheap (see the Actions minutes rule in the `claude-md` sections): run the job on `ubuntu-slim`, the 1-CPU runner, which bills a third of `ubuntu-latest` and is enough for an advisory check (it has no Docker and a 15-minute cap); give it `timeout-minutes: 10`; and add this `concurrency` block, with the workflow's own name as the prefix so two workflows never share a group, and every run outside a pull request in a group of its own, so only a pull request's older run is cancelled:
+
+  ```yaml
+  concurrency:
+    group: vulncheck-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  ```
+
+  Do the same for the project's other check workflows (CI), each with its own prefix, and keep CI's slow setup (a database or service stack, a browser) in one job rather than starting it in several. A migrations or deploy workflow keeps its own fixed group with `cancel-in-progress: false` (step 6); never give it this block. If CI skips slow steps for documentation-only changes, decide that inside the job, from a short list of documentation paths (anything not on it runs everything; never security docs, tests, hosting, schema, workflows or package files), never with a workflow `paths:` filter; a path filter is only for a job that checks nothing but those files (kenprole/tally ADR 0024 and its `scripts/ci-scope.mjs` are a worked example).
 
 ## 9. Claude Security PR gate (`security-scan`)
 
@@ -159,7 +168,7 @@ Records which OWASP ASVS 5.0 requirements the project meets and proves the testa
 - Run `/asvs:scope` on this step's branch (it leaves the commit and PR to this skill): it picks the level with the user (Level 2 for personal or financial data) and writes `docs/security/asvs.md`, the ids file, `docs/security/asvs-design-map.md` and the ADR.
 - With the `security-scan` step, name the gate in the checks of the matrix rows for secret management (V13.3.1: the new secret and its renewal), configuration documentation (V13.1.1: code and diffs now go to Anthropic from CI; with `security-guidance`, also from each contributor's machine) and components (V15.1.2: the CI pins); no status moves for the gate alone.
 - Keep the `(with the asvs step)` lines of the CLAUDE.md, PR template, OpenSpec config and OpenSpec rule templates (dropping the prefix), so every change names its ASVS sections at design time; drop them without this step.
-- Offer `/asvs:harness` next, as its own PR: it adds dependencies (`@playwright/test`, the `supabase` CLI), a CI job and the weekly read-only run against production. The weekly run is part of the default setup (Ken's standard, 2026-12-20): include it once the app has a production address, and leave it out only if the user says so. It needs no secret, only that address. In a public repository it skips itself (its failures would publish weaknesses), so say so and recommend running it from a private repository. For a project that isn't built or deployed yet, file one issue for the suite and one for the weekly run, tied to the first feature with sign-in or data and to the first deploy.
+- Offer `/asvs:harness` next, as its own PR: it adds dependencies (`@playwright/test`, the `supabase` CLI), a CI job (or steps in the CI job that already starts the stack) and the weekly read-only run against production. The weekly run is part of the default setup (Ken's standard, 2026-12-20): include it once the app has a production address, and leave it out only if the user says so. It needs no secret, only that address. In a public repository it skips itself (its failures would publish weaknesses), so say so and recommend running it from a private repository. For a project that isn't built or deployed yet, file one issue for the suite and one for the weekly run, tied to the first feature with sign-in or data and to the first deploy.
 - `/dev-workflow:review-pr` runs `/asvs:check-change` on every PR once the matrix exists.
 
 ## 13. Periodic ADAPT scan (`scan`)
