@@ -13,7 +13,7 @@
 // controls (file names, the scan's own text) is printed raw: the output goes into $GITHUB_OUTPUT and the
 // job summary, where a stray newline or Markdown would be an injection.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -127,13 +127,17 @@ function onlyDependabotFiles(files) {
  * Applies the path list, then the fork and Dependabot rules. Returns { decision, reason } where decision is scan, skip,
  * skip-dependabot or fail-no-token. Both values are fixed strings or text from our own path list.
  */
-export function decide(rules, files, { tooBig = false, fromFork = false, author = '', actor = '' } = {}) {
+export function decide(rules, files, { tooBig = false, listFailed = false, fromFork = false, author = '', actor = '' } = {}) {
   let decision
   let reason
-  if (tooBig || files.length === 0 || files.some((f) => Buffer.byteLength(f) > MAX_PATH_BYTES)) {
+  if (listFailed || tooBig || files.some((f) => Buffer.byteLength(f) > MAX_PATH_BYTES)) {
     // A list that cannot be read is never a reason to skip.
     decision = 'scan'
     reason = 'the changed files could not be listed'
+  } else if (files.length === 0) {
+    // `git diff` ran and listed nothing: the branch's changes already reached the base, so there is
+    // nothing to scan (a scan of an empty diff could never pass).
+    return { decision: 'skip', reason: 'the pull request changes no file' }
   } else {
     decision = 'skip'
     reason = 'no security-sensitive file changed'
@@ -170,6 +174,8 @@ function runDecide(args, stdin, out) {
       paths: { type: 'string', default: DEFAULT_PATHS },
       repo: { type: 'string', default: '' },
       'head-repo': { type: 'string', default: '' },
+      // Set by the workflow when `git diff` itself failed, so an empty list is not read as "no change".
+      'list-failed': { type: 'boolean', default: false },
       author: { type: 'string', default: '' },
       actor: { type: 'string', default: '' },
     },
@@ -183,7 +189,13 @@ function runDecide(args, stdin, out) {
   const files = tooBig ? [] : splitFiles(raw)
   // A deleted head repository arrives as an empty name, which counts as a fork.
   const fromFork = values['head-repo'].toLowerCase() !== values.repo.toLowerCase()
-  const { decision, reason } = decide(rules, files, { tooBig, fromFork, author: values.author, actor: values.actor })
+  const { decision, reason } = decide(rules, files, {
+    tooBig,
+    listFailed: values['list-failed'],
+    fromFork,
+    author: values.author,
+    actor: values.actor,
+  })
   out.write(`decision=${decision}\nreason=${reason}\n`)
 }
 
@@ -198,6 +210,12 @@ export function printable(s) {
   }
   return out
 }
+
+/**
+ * Text the scan wrote, made printable and put in a code span, so GitHub cannot turn a URL in it into a
+ * link (printable() already removed any backtick that could end the span).
+ */
+export const quoted = (s) => '`' + printable(s) + '`'
 
 /**
  * Accepts the stamp file itself, or a directory holding exactly one
@@ -322,8 +340,8 @@ export function judge(s, want) {
   if (f.critical + f.high + f.medium + f.low !== f.total) return { ok: false, why: 'the finding counts do not add up' }
   const v = s.verification
   if (v.status !== 'verified') {
-    let why = `verification status is ${printable(v.status)}`
-    if (typeof v.reason === 'string' && v.reason !== '') why += ` (${printable(v.reason)})`
+    let why = `verification status is ${quoted(v.status)}`
+    if (typeof v.reason === 'string' && v.reason !== '') why += ` (${quoted(v.reason)})`
     return { ok: false, why }
   }
   if (v.researchers_dispatched < 1) return { ok: false, why: 'no researcher was dispatched' }
@@ -338,7 +356,7 @@ export function judge(s, want) {
 }
 
 const failedSummary = (why) =>
-  `## Security scan\n\nResult: **failed** - ${printable(why)}.\n\nThe scan could not vouch for this change, so the check fails rather than passes.\n`
+  `## Security scan\n\nResult: **failed** - ${quoted(why)}.\n\nThe scan could not vouch for this change, so the check fails rather than passes.\n`
 
 /** The job summary for a stamp, and whether the job passes. */
 export function verdictReport(s, want) {
@@ -347,16 +365,17 @@ export function verdictReport(s, want) {
     isObject(s.revision) && typeof s.revision.commit === 'string' && HEX_SHA.test(s.revision.commit)
       ? s.revision.commit.slice(0, 12)
       : 'unknown'
-  const effort = typeof s.effort === 'string' ? printable(s.effort) : 'unknown'
+  const effort = typeof s.effort === 'string' ? quoted(s.effort) : 'unknown'
   const f = s.findings
   const v = s.verification
   const older = isCount(f.older_than_the_change) ? f.older_than_the_change : 0
   let text = ok
     ? '## Security scan\n\nResult: **passed** - the scan reported no critical or high findings that survived verification.\n\n'
-    : `## Security scan\n\nResult: **failed** - ${printable(why)}.\n\n`
+    : // judge() builds `why` from fixed text and quoted() scan text, so it goes in as it is.
+      `## Security scan\n\nResult: **failed** - ${why}.\n\n`
   text += `| Critical | High | Medium | Low |\n| ---: | ---: | ---: | ---: |\n| ${f.critical} | ${f.high} | ${f.medium} | ${f.low} |\n\n`
   if (older > 0) text += `${older} of these finding(s) predate this change; they count like the others.\n\n`
-  text += `Scanned commit \`${commit}\` at ${effort} effort. Verification: ${printable(v.status)}, ${v.researchers_returned} of ${v.researchers_dispatched} researchers returned.\n\n`
+  text += `Scanned commit \`${commit}\` at ${effort} effort. Verification: ${quoted(v.status)}, ${v.researchers_returned} of ${v.researchers_dispatched} researchers returned.\n\n`
   text +=
     'The findings are in the `claude-security-report` artifact of this run (private repositories only). Medium and low findings do not block the merge. ' +
     'A clean result is a model reading of the change, not proof that it is safe, and it does not replace the code and security reviews.\n'
@@ -417,4 +436,13 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()
+// Node resolves symlinks in import.meta.url, so the script's own path is resolved the same way: run
+// through a symlink it must still act, never exit 0 having printed nothing (the workflow also fails then).
+const invokedAs = (() => {
+  try {
+    return process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : ''
+  } catch {
+    return ''
+  }
+})()
+if (invokedAs === import.meta.url) main()

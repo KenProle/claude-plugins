@@ -46,6 +46,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # No npm cache: nothing is installed, and it would run npm with the pull request's .npmrc.
+          package-manager-cache: false
 
       - name: Take the gate from the base commit
         id: gate
@@ -99,11 +101,16 @@ jobs:
           # base.
           # Taken here, before the scan agent runs.
           echo "merge_base=$(git --no-replace-objects merge-base "$BASE_SHA" "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
-          # NUL-separated so odd file names stay whole. If the list cannot be produced it is empty, and an
-          # empty list is scanned. --no-renames lists both paths of a move, so moving a sensitive
-          # file into docs/ or a test file cannot hide it.
-          git diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed.z" || : > "$RUNNER_TEMP/changed.z"
-          "$NODE" "$RUNNER_TEMP/gate/security-scan.mjs" decide \
+          # NUL-separated so odd file names stay whole. If the list cannot be produced, --list-failed says so
+          # and the change is scanned; an empty list from a working `git diff` means the change is already in
+          # the base. --no-renames lists both paths of a move, so moving a sensitive file into docs/ or a
+          # test file cannot hide it.
+          list_failed=()
+          if ! git diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed.z"; then
+            : > "$RUNNER_TEMP/changed.z"
+            list_failed=(--list-failed)
+          fi
+          "$NODE" "$RUNNER_TEMP/gate/security-scan.mjs" decide "${list_failed[@]}" \
             --paths "$RUNNER_TEMP/gate/security-scan-paths.txt" \
             --repo "$REPO" --head-repo "$HEAD_REPO" --author "$PR_AUTHOR" --actor "$RUN_ACTOR" \
             < "$RUNNER_TEMP/changed.z" | tee -a "$GITHUB_OUTPUT"
@@ -225,6 +232,21 @@ jobs:
           "$NODE" "$RUNNER_TEMP/verdict-gate/security-scan.mjs" verdict --head "$HEAD_SHA" --merge-base "$MERGE_BASE" \
             --mode scan.changes --effort medium . | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # Every run must end with a known decision. If the decide step printed none (it failed, or a future
+      # edit made it exit without output), no step above ran, and the job would otherwise pass unscanned.
+      - name: Check the gate decided
+        if: always()
+        env:
+          DECISION: ${{ steps.decide.outputs.decision }}
+        run: |
+          case "$DECISION" in
+            scan|skip|skip-dependabot|fail-no-token) ;;
+            *)
+              echo "::error title=Security scan::The gate made no decision, so the check fails rather than passes."
+              exit 1
+              ;;
+          esac
+
   # The gate's own tests, on a separate runner with no secret: they run the pull request's code, which
   # must never run on the runner that later holds the token.
   tests:
@@ -240,5 +262,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # No npm cache: nothing is installed, and it would run npm with the pull request's .npmrc.
+          package-manager-cache: false
       - name: Test the gate
         run: node --test .github/security-scan.test.mjs

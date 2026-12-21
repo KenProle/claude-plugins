@@ -4,7 +4,7 @@
 // From KenProle/claude-plugins dev-workflow {{PLUGIN_VERSION}}, ported from Tally's Vitest suite (kenprole/tally PR 174).
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, it } from 'node:test'
@@ -94,7 +94,8 @@ describe('decide', () => {
   })
 
   it('a list that cannot be trusted is scanned', () => {
-    expect(decideFor([]).decision).toBe('scan')
+    expect(decide(RULES, [], { ...SAME, listFailed: true }).decision).toBe('scan')
+    expect(decide(RULES, ['docs/a.md'], { ...SAME, listFailed: true }).decision).toBe('scan')
     expect(decide(RULES, ['docs/a.md'], { ...SAME, tooBig: true }).decision).toBe('scan')
     expect(decideFor(['docs/' + 'a'.repeat(5000) + '.md']).decision).toBe('scan')
   })
@@ -111,6 +112,11 @@ describe('decide', () => {
     for (const f of ['docs/CLAUDE.md', 'openspec/.claude/settings.json', 'docs/.claude/hooks/x.sh', '.github/security-scan.test.mjs']) {
       expect(decideFor([f]).decision, f).toBe('scan')
     }
+  })
+
+  it('a pull request whose changes are already in the base passes without a scan', () => {
+    expect(decideFor([])).toEqual({ decision: 'skip', reason: 'the pull request changes no file' })
+    expect(decideFor([], { ...SAME, fromFork: true }).decision).toBe('skip')
   })
 
   it('a file no line matches is scanned', () => {
@@ -268,7 +274,7 @@ describe('verdict', () => {
   it('an unverified scan, or a researcher that did not return, fails', () => {
     const unverified = verdictOf(stamp((s) => void Object.assign(s.verification, { status: 'unverified', reason: 'no vote record' })))
     expect(unverified.ok).toBe(false)
-    expect(unverified.text).toContain('verification status is unverified (no vote record)')
+    expect(unverified.text).toContain('verification status is `unverified` (`no vote record`)')
     const lost = verdictOf(stamp((s) => void (s.verification.researchers_returned = 1)))
     expect(lost.ok).toBe(false)
     expect(lost.text).toContain('1 of 2 researchers returned')
@@ -329,7 +335,10 @@ describe('verdict', () => {
     const reason = '[x](https://evil.example)\n`code` <b>' + 'z'.repeat(300)
     const r = verdictOf(stamp((s) => void Object.assign(s.verification, { status: 'unverified', reason })))
     const line = r.text.split('\n').find((l) => l.startsWith('Result:'))
-    expect(line).not.toMatch(/[[\]`<>]/)
+    expect(line).not.toMatch(/[[\]<>]/)
+    // The scan's text sits whole inside code spans, where GitHub makes no link of a URL.
+    expect(line).toContain('`unverified` (`?x?(https://evil.example)??code? ?b?')
+    expect(line.match(/`/g)).toHaveLength(4)
     expect(r.text).not.toContain('\n`code`')
     expect(printable('a'.repeat(200))).toBe('a'.repeat(160) + '...')
     expect(printable('é\u202e')).toBe('??')
@@ -372,6 +381,15 @@ describe('verdict', () => {
       expect(r.stderr).toContain('are all required')
     }
     expect(cli(['verdict', ...full.slice(0, 1), 'main', ...full.slice(2), '.']).stderr).toContain('--head is not a full commit id')
+  })
+
+  it('the command line still acts when run through a symlink', () => {
+    const d = tempDir()
+    const link = join(d, 'gate.mjs')
+    symlinkSync(join(ROOT, '.github/security-scan.mjs'), link)
+    const r = spawnSync(process.execPath, [link, 'verdict', '--head', HEAD, '--merge-base', MERGE_BASE, '--mode', 'scan.changes', '--effort', 'medium', d], { encoding: 'utf8' })
+    expect(r.status).toBe(1)
+    expect(r.stdout).toContain('the scan wrote no revision stamp')
   })
 
   it('the command line passes a clean stamp and fails a missing one', () => {
@@ -520,6 +538,25 @@ describe('workflow', () => {
   it('the merge base is taken before the scan runs', () => {
     expect(step('Decide whether to scan')).toContain('echo "merge_base=$(git --no-replace-objects merge-base "$BASE_SHA" "$HEAD_SHA")"')
     expect(WORKFLOW.indexOf('- name: Decide whether to scan')).toBeLessThan(WORKFLOW.indexOf('- name: Claude Security change scan'))
+  })
+
+  it('a run that made no decision fails', () => {
+    const check = step('Check the gate decided')
+    expect(check).toContain('if: always()\n')
+    expect(check).toContain('DECISION: ${{ steps.decide.outputs.decision }}')
+    expect(check).toContain('scan|skip|skip-dependabot|fail-no-token) ;;')
+    expect(check).toContain('exit 1')
+  })
+
+  it('a failed git diff is passed on, not read as an empty change', () => {
+    const decideStep = step('Decide whether to scan')
+    expect(decideStep).toContain('list_failed=(--list-failed)')
+    expect(decideStep).toContain('decide "${list_failed[@]}"')
+  })
+
+  it('setup-node caches nothing on either runner', () => {
+    expect(WORKFLOW.match(/package-manager-cache: false\n/g)).toHaveLength(2)
+    expect(WORKFLOW.match(/uses: actions\/setup-node@/g)).toHaveLength(2)
   })
 
   it('the tests job holds no secret', () => {
