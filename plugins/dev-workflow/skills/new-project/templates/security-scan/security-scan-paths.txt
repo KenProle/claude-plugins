@@ -1,0 +1,58 @@
+# Which changed files make a pull request worth a Claude Security scan.
+# Read by .github/security-scan.mjs. The workflow reads this file and that program from the pull request's
+# BASE commit, so a pull request cannot exempt itself by editing them.
+#
+# One glob per line. "**" crosses directories, "*" stays within one; a glob with no "/" matches the file
+# name in any directory. A leading "!" names files that do NOT need a scan. For each changed file the LAST
+# matching line wins, and a file that no line matches is scanned, so a new kind of file errs towards
+# scanning. The pull request is scanned if any changed file needs it. So the "!" lines decide what skips
+# the scan; the others are for readers, and to win over an earlier "!" line.
+#
+# Changing this file is itself a scan (.github/** is listed below).
+#
+# new-project: fill each {{…}} with this project's real paths (one glob per line, or delete the line when
+# nothing applies), delete this paragraph, and check that `node --test .github/security-scan.test.mjs` passes.
+
+# Directories that are documentation. They come BEFORE the sensitive rules, so a CLAUDE.md or a .claude
+# folder inside one still matches a later rule and is scanned.
+!docs/**
+!openspec/**
+!README.md
+!LICENSE
+
+# The project's code and what it ships (for example src/**, cmd/**, internal/**, index.html, public/**)
+{{CODE_GLOBS}}
+
+# Secrets and environment handling
+.env*
+.gitignore
+
+# The database: schema, access rules (row-level security), functions, and the tests that prove them
+{{DATABASE_GLOBS}}
+
+# Builds, hosting, headers and deploys (for example vercel.json, Dockerfile, vite.config.ts)
+{{BUILD_GLOBS}}
+
+# CI, deploys, migrations to production and the scripts they run
+.github/**
+{{SCRIPT_GLOBS}}
+
+# Dependencies (for example package.json, package-lock.json, .npmrc; go.mod, go.sum)
+{{MANIFEST_GLOBS}}
+
+# Files that configure Claude, which a pull request could use to steer a scan
+.claude/**
+**/.claude/**
+.agents/**
+CLAUDE.md
+AGENTS.md
+.mcp.json
+.claude.json
+
+# Exceptions: tests and styles never need a scan on their own (for example !src/**/*.test.ts, !**/*_test.go,
+# !src/**/*.css). They sit after the sensitive rules, so they win inside the code directories. Leave out
+# tests that also run against production or prove a security property: weakening them weakens that proof.
+{{TEST_EXEMPTIONS}}
+
+# ...except the test that pins this gate: weakening it weakens the gate, so a change to it is scanned.
+.github/security-scan.test.mjs

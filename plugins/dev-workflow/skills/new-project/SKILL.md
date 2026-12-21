@@ -1,7 +1,7 @@
 ---
 name: new-project
-description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace, a daily vulnerability check, GitHub merge settings, a first threat model and OWASP ASVS security verification - adapted to the project's language and stack.
-argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | github | threat-model | asvs]"
+description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace, a daily vulnerability check, a Claude Security scan on risky pull requests, GitHub merge settings, a first threat model and OWASP ASVS security verification - adapted to the project's language and stack.
+argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | security-scan | github | threat-model | asvs]"
 disable-model-invocation: true
 ---
 
@@ -21,7 +21,7 @@ Find out and show the user, briefly:
 - The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`).
 - Whether the working tree is clean and the default branch matches its remote.
 
-Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, GitHub merge settings and ruleset, threat model, ASVS security verification.
+Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, Claude Security PR gate, GitHub merge settings and ruleset, threat model, ASVS security verification.
 
 ## 1. Work on a branch
 
@@ -98,14 +98,30 @@ If the project has third-party dependencies, add `.github/workflows/vulncheck.ym
 - Add `.github/dependabot.yml` for `github-actions` only, grouped, monthly, so action pins don't go stale.
 - Note in `docs/maintaining.md` (or CLAUDE.md without the `docs` step) that GitHub disables a schedule after 60 days without repository activity.
 
-## 9. GitHub settings (`github`)
+## 9. Claude Security PR gate (`security-scan`)
+
+A CI check, `Security scan`, that runs the Claude Security plugin's change scan on pull requests that change a security-sensitive file and fails on any verified critical or high finding, or on a scan that cannot vouch for itself. Other pull requests pass at once, so it can be a required check. It adds to `/dev-workflow:review-pr`; it never replaces it. The gate was built and proved in kenprole/tally (PR 174); the templates in `templates/security-scan/` carry that version. Offer it for any project with code on GitHub; skip it for a docs-only repository.
+
+- **What it needs.** GitHub Actions, and a Claude subscription for the token (`claude setup-token`). If the owner would rather pay with an API key, say that the plugin's own sandboxed GitHub Action (`anthropics/claude-plugins-official/plugins/claude-security`) is the better fit and stop here; the templates are for the subscription route.
+- **Public repositories: ask first.** Forks never get the token, so an outside contributor's pull request that changes code fails the check until a maintainer pushes its commits to a branch of the repository. The workflow uploads the scan report only while the repository is private (a public artifact would publish weaknesses before they are fixed), so in a public repository the owner reads findings by rerunning the scan locally.
+- **Copy and fill.** `templates/security-scan/security-scan.yml` to `.github/workflows/security-scan.yml`, `security-scan.mjs` to `.github/security-scan.mjs`, `security-scan.test.mjs` to `.github/security-scan.test.mjs`, and `security-scan-paths.txt` to `.github/security-scan-paths.txt`. Fill every `{{…}}`: `{{PLUGIN_VERSION}}` and `{{DEFAULT_BRANCH}}` as elsewhere, `{{ADR_LINK}}` as the ADR below (for example `ADR 0004`; without the `docs` step, "see the PR that added it"); `{{DEPENDABOT_MANIFESTS}}` as the quoted, comma-separated root manifest and lock files that `.github/dependabot.yml` updates (empty when it updates only GitHub Actions); in the path list, this project's real code, database, build, script and manifest globs from the survey, and its test and style exemptions; in the test file, real files that must be scanned and real files that must not. Keep `!openspec/**` only with OpenSpec.
+- **The path list's lever is its `!` lines.** A file no line matches is scanned, and the last matching line wins, so only the exemptions decide what skips. Exempt documentation, tests and styles only. Never exempt a test that also runs against production or proves an access rule (security suites, row-level-security tests, smoke checks): weakening it weakens the proof. Keep the Claude configuration block and the closing `.github/security-scan.test.mjs` line as they are.
+- **Pins.** The workflow pins `actions/checkout`, `actions/setup-node`, `actions/upload-artifact` and `anthropics/claude-code-action` by commit, and clones `anthropics/claude-plugins-official` at a commit that holds the `claude-security` plugin version the verdict was written for. Check each live (`git ls-remote --tags` for the actions; `gh api "repos/anthropics/claude-plugins-official/commits?path=plugins/claude-security&per_page=1"` for the plugin); never pick a commit from memory. Take a newer action release only after reading its release notes and checking that its `action.yml` still takes the inputs the workflow passes (`claude_code_oauth_token`, `plugin_marketplaces`, `plugins`, `settings`, `prompt`, `claude_args`) and compare its own subprocess-isolation step with the workflow's "Install subprocess isolation" step. Take a newer plugin only after checking its stamp (`scripts/render_report.py`) still has every field `.github/security-scan.mjs` reads, with the same `mode` (`scan.changes` since 0.13); otherwise keep the template's pins and say a newer one exists. The model is Opus (`--model claude-opus-5-5`); check that id is current.
+- **What the template already handles, so don't undo it:** the decision program and path list are read from the base commit (the pull request that first adds them runs its own copy and says so); the merge base is taken before the scan and the verdict checks `revision.merge_base` and an empty `scope`, so a scan of part of the range fails; the scan step sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, a step before it installs bubblewrap and proves it starts (Claude Code falls back to the scrub alone otherwise), and `--disallowedTools "Read(//proc/**)"` keeps Claude's own file tools off `/proc`, so the token stays out of reach of the scan's commands; Dependabot runs get no token, so a Dependabot pull request passes only when it changes workflows and the listed manifests; the gate's own tests run in a separate job with no secret, because they run the pull request's code.
+- **Check it.** `node --test .github/security-scan.test.mjs` must pass (Node 22 or later, no install). It fails while a placeholder is left, and it pins the workflow's safety properties, so a failing workflow test means an edit undid one of them.
+- **Docs.** The `(with the security-scan step)` bullets of the CLAUDE.md and `docs/maintaining.md` templates. With the `docs` step, an ADR from `templates/security-scan/adr.md` with the next free number, and its row in `docs/adr/README.md`; without it, put the ADR's decision and alternatives in the PR description. With the `threat-model` step, the entry in `templates/security-scan/threat-model-entry.md`. With the `asvs` step, the matrix rows for secret management (V13.3.1, the new secret and its renewal), configuration documentation (V13.1.1, code and diffs now go to Anthropic from CI) and components (V15.1.2, the CI pins) name the gate in their checks; no status moves for the gate alone.
+- **The secret.** The owner creates it; give the exact steps and ask them to do it before the setup PR is opened, because that PR's own run is the gate's first real scan: on their machine, `claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <owner>/<repo>` and paste the token. Not as a Dependabot secret. Without it the first run fails at the scan step; re-run it once the secret is set.
+- **First run.** On the setup PR's run, check that the job scanned and passed, that the report artifact has one `CLAUDE-SECURITY-REVISION-*.json` stamp whose fields the verdict read, and that the log shows bubblewrap starting. If the stamp differs from what the verdict expects, the check fails closed; fix the verdict in the same PR.
+- **Ruleset later.** Don't add `Security scan` to the required checks in step 10. It waits until the check has reported on three real pull requests (one that skips, two that scan), so a broken first version cannot block every merge; offer to file an issue for that.
+
+## 10. GitHub settings (`github`)
 
 These change the repository on GitHub, so show the exact settings and ask before each `gh api` call.
 
 - Merge settings: squash merge only (title and body from the PR), delete head branches on merge, allow auto-merge.
-- A ruleset on the default branch requiring a pull request and the CI jobs by their exact names. Rulesets aren't enforced on private repositories on GitHub Free; if that's the case, say so instead of creating one that does nothing. Leave the repo owner an admin bypass for emergencies, and record the ruleset and its required checks in CLAUDE.md's ruleset bullet (and in `docs/maintaining.md` with the `docs` step).
+- A ruleset on the default branch requiring a pull request and the CI jobs by their exact names (with the `security-scan` step, not `Security scan` yet; see that step). Rulesets aren't enforced on private repositories on GitHub Free; if that's the case, say so instead of creating one that does nothing. Leave the repo owner an admin bypass for emergencies, and record the ruleset and its required checks in CLAUDE.md's ruleset bullet (and in `docs/maintaining.md` with the `docs` step).
 
-## 10. Threat model (`threat-model`)
+## 11. Threat model (`threat-model`)
 
 A first threat model, so the trust boundaries, existing controls and open gaps are written down before features pile up. Run it after the other steps, since it reads what they set up. It needs the `docs` step (the result is `docs/threat-model.md`, linked from `docs/README.md`); if `docs/` isn't set up and the user doesn't want it, write the result to `THREAT_MODEL.md` at the root and link it from CLAUDE.md instead.
 
@@ -121,7 +137,7 @@ It uses [Grim Prompter](https://github.com/KenProle/grim-prompter) (MIT), Ken's 
 - Each finding that needs work becomes a GitHub issue only if the user agrees; a finding the user accepts gets an ADR.
 - Cadence, recorded in the doc's "Keeping this current" section: the quick review at project start; Grim Prompter's full six-stage deep review before a major milestone (opening to users outside the first group, multi-tenancy, payments or monetization, a new class of sensitive data) and about once a year; and between those, the PR-level update described in CLAUDE.md. Offer to file an issue for the first deep review, tied to the project's next milestone.
 
-## 11. ASVS security verification (`asvs`)
+## 12. ASVS security verification (`asvs`)
 
 Records which OWASP ASVS 5.0 requirements the project meets and proves the testable ones on every pull request. It needs the `asvs` plugin (enabled in step 3; if it isn't installed in this session, say so and offer to skip). Run it after the threat model, which it reads, and only for an app with users (a library or a CLI with no sign-in usually skips it; ask).
 
@@ -130,6 +146,6 @@ Records which OWASP ASVS 5.0 requirements the project meets and proves the testa
 - Offer `/asvs:harness` next, as its own PR: it adds dependencies (`@playwright/test`, the `supabase` CLI), a CI job and the weekly read-only run against production. The weekly run is part of the default setup (Ken's standard, 2026-12-20): include it once the app has a production address, and leave it out only if the user says so. It needs no secret, only that address. In a public repository it skips itself (its failures would publish weaknesses), so say so and recommend running it from a private repository. For a project that isn't built or deployed yet, file one issue for the suite and one for the weekly run, tied to the first feature with sign-in or data and to the first deploy.
 - `/dev-workflow:review-pr` runs `/asvs:check-change` on every PR once the matrix exists.
 
-## 12. Finish
+## 13. Finish
 
-Open the PR, then run `/dev-workflow:review-pr <N>` (the CLAUDE.md and workflow changes are not docs-only). Summarize what was set up, what was skipped and why, and anything the user must still do themselves (for example enabling GitHub Pages, adding secrets, or installing the plugins in other clones).
+Open the PR, then run `/dev-workflow:review-pr <N>` (the CLAUDE.md and workflow changes are not docs-only). Summarize what was set up, what was skipped and why, and anything the user must still do themselves (for example enabling GitHub Pages, adding secrets such as `CLAUDE_CODE_OAUTH_TOKEN`, adding `Security scan` to the ruleset after three real runs, or installing the plugins in other clones).
