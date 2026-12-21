@@ -1,6 +1,6 @@
 ---
 name: new-project
-description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace, a daily vulnerability check, a Claude Security scan on risky pull requests, GitHub merge settings, a first threat model, OWASP ASVS security verification and a periodic ADAPT (OWASP ZAP) scan - adapted to the project's language and stack.
+description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace and Anthropic's security-guidance plugin, a daily vulnerability check, a Claude Security scan on risky pull requests, GitHub merge settings, a first threat model, OWASP ASVS security verification and a periodic ADAPT (OWASP ZAP) scan - adapted to the project's language and stack.
 argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | security-scan | github | threat-model | asvs | scan]"
 disable-model-invocation: true
 ---
@@ -48,16 +48,27 @@ Create or merge `.claude/settings.json` (keep every existing key):
   "extraKnownMarketplaces": {
     "kenprole-plugins": {
       "source": { "source": "github", "repo": "KenProle/claude-plugins" }
+    },
+    "claude-plugins-official": {
+      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" }
     }
   },
   "enabledPlugins": {
     "dev-workflow@kenprole-plugins": true,
-    "sec-context@kenprole-plugins": true
+    "sec-context@kenprole-plugins": true,
+    "security-guidance@claude-plugins-official": true
   }
 }
 ```
 
 With the `asvs` step, also enable `"asvs@kenprole-plugins": true`. Add `"trim-reaper@kenprole-plugins": true` only if the user wants it (ask; it suits projects with real dependency trees). Make sure `.claude/settings.local.json` is gitignored and `.claude/settings.json` is not.
+
+`security-guidance` is Anthropic's plugin ([docs](https://code.claude.com/docs/en/security-guidance)): its hooks pattern-match each edit with no model call, review each turn's git diff in the background, and review each `git commit` or `git push` Claude runs more deeply. Both reviews run on Opus and count against the user's usage, and they send each turn's diff and the code the commit reviewer reads to Anthropic from every contributor's machine (`ENABLE_CODE_SECURITY_REVIEW=0` keeps only the free pattern check); findings go back to the session and nothing is blocked. It needs Python 3.10 or later with `pip` on `PATH`: the first signed-in session pip-installs the Claude Agent SDK, unpinned with its PyPI dependencies, into `~/.claude/plugins/data/security-guidance-claude-plugins-official/` (the log is `~/.claude/security/log.txt`; after a failed install it waits up to 4 hours, or a day, unless `agent-sdk-venv.failed`, `.timeout` and `.cooldown` there are deleted). Before enabling it, check `python3 --version` (on Windows also `py -3 --version`, and that `python3` isn't the Microsoft Store stub) and tell the user if it's missing rather than installing Python. Leave it out only if the user asks.
+
+The `claude-plugins-official` marketplace is left unpinned on purpose, for this plugin only: it is Anthropic's own (the vendor of Claude Code itself) and its fixes should arrive without a manual bump. The dependency rule template (`templates/rules/dependencies.md`, copied in the `claude-md` step) says so; keep that paragraph, dropping the `security-guidance` half if the user leaves the plugin out, and with the `docs` step also record it as an ADR.
+
+- Copy `templates/claude-security-guidance.md` to `.claude/claude-security-guidance.md`, filled in from the survey and the CLAUDE.md "Security-sensitive areas": the project's trust boundary, who counts as an attacker, and what the reviews should treat as a finding here. Every line must be true of this code; drop a section that doesn't apply rather than leave it vague. Write checks, never exclusions ("X is safe, don't flag it"): the reviewer honours those, so they can hide findings. Keep it well under 8 KB, a budget it shares with any user-wide `~/.claude/claude-security-guidance.md`, which comes first. The end-of-turn diff review reads it, and so does the single-shot commit review the plugin falls back to, but not the agentic commit reviewer. It is found only when the session's working folder is the repository's top folder, or a folder below it in a session that started at the top. The `threat-model` step refines it later. Add `.claude/claude-security-guidance.local.md` (personal additions) to `.gitignore`.
+- Cloud sessions don't install project plugins on their own. If the user works in cloud sessions, tell them to add `claude plugin marketplace add anthropics/claude-plugins-official --scope user` and `claude plugin install security-guidance@claude-plugins-official --scope user` to their cloud environment's setup script, next to the `kenprole-plugins` installs.
 
 ## 4. OpenSpec (`openspec`)
 
@@ -134,6 +145,8 @@ It uses [Grim Prompter](https://github.com/KenProle/grim-prompter) (MIT), Ken's 
 - Grim Prompter assigns no severities. Assign them while writing the doc, using the template's rubric, and say in the doc that they are this conversion's judgement.
 - This step runs on the setup branch, before merge. Record that branch and commit in the doc's header, and mark controls this same PR adds (workflows, rules, templates) as pending merge, not verified.
 - Check what the code and the GitHub API can show, read-only: whether the default branch is protected (`gh api repos/<owner>/<repo>/branches/<default> --jq .protected` for classic protection, and `gh api repos/<owner>/<repo>/rules/branches/<default>` for rulesets; a 403 saying the plan doesn't offer the feature means it is not enforced), whether the production environment limits its secrets to the default branch (`gh api repos/<owner>/<repo>/environments/production --jq .deployment_branch_policy`), and which keys reach the client. Settings only a dashboard shows go in the gaps table for the owner.
+- Update `.claude/claude-security-guidance.md` (from the `plugins` step) from the result: add each trust boundary, and each open finding an edit could make worse, as a line saying what the plugin's reviews should flag, and keep it well under 8 KB. In a public or internal repository, write those as rules only, without describing a weakness that isn't fixed yet (as with "Unfixed findings stay private" below).
+- With `security-guidance` enabled, record its data flow in the doc: each turn's diff, and code the commit reviewer reads, go to Anthropic from every contributor's machine; its hooks run in every session with that machine's credentials; and it installs an unpinned marketplace and PyPI tree. Name the opt-outs (`ENABLE_CODE_SECURITY_REVIEW=0`, `SECURITY_GUIDANCE_DISABLE=1`).
 - With the `security-scan` step, add its entry from `templates/security-scan/threat-model-entry.md` (the gate holds a token and judges its own result), so the review doesn't log the gate as a new, unexplained finding.
 - Add the doc's row to `docs/README.md` (Kind: "Threats, risks, privacy and their mitigations"; Changes when: "a boundary, service, sign-in method, secret or kind of personal data is added, or a finding is fixed"), and the threat-model bullet from `templates/claude-md-sections.md` to CLAUDE.md (under "Planning and decisions", or its own short section if that section was dropped).
 - Each finding that needs work becomes a GitHub issue only if the user agrees; a finding the user accepts gets an ADR.
@@ -144,7 +157,7 @@ It uses [Grim Prompter](https://github.com/KenProle/grim-prompter) (MIT), Ken's 
 Records which OWASP ASVS 5.0 requirements the project meets and proves the testable ones on every pull request. It needs the `asvs` plugin (enabled in step 3; if it isn't installed in this session, say so and offer to skip). Run it after the threat model, which it reads, and only for an app with users (a library or a CLI with no sign-in usually skips it; ask).
 
 - Run `/asvs:scope` on this step's branch (it leaves the commit and PR to this skill): it picks the level with the user (Level 2 for personal or financial data) and writes `docs/security/asvs.md`, the ids file, `docs/security/asvs-design-map.md` and the ADR.
-- With the `security-scan` step, name the gate in the checks of the matrix rows for secret management (V13.3.1: the new secret and its renewal), configuration documentation (V13.1.1: code and diffs now go to Anthropic from CI) and components (V15.1.2: the CI pins); no status moves for the gate alone.
+- With the `security-scan` step, name the gate in the checks of the matrix rows for secret management (V13.3.1: the new secret and its renewal), configuration documentation (V13.1.1: code and diffs now go to Anthropic from CI; with `security-guidance`, also from each contributor's machine) and components (V15.1.2: the CI pins); no status moves for the gate alone.
 - Keep the `(with the asvs step)` lines of the CLAUDE.md, PR template, OpenSpec config and OpenSpec rule templates (dropping the prefix), so every change names its ASVS sections at design time; drop them without this step.
 - Offer `/asvs:harness` next, as its own PR: it adds dependencies (`@playwright/test`, the `supabase` CLI), a CI job and the weekly read-only run against production. The weekly run is part of the default setup (Ken's standard, 2026-12-20): include it once the app has a production address, and leave it out only if the user says so. It needs no secret, only that address. In a public repository it skips itself (its failures would publish weaknesses), so say so and recommend running it from a private repository. For a project that isn't built or deployed yet, file one issue for the suite and one for the weekly run, tied to the first feature with sign-in or data and to the first deploy.
 - `/dev-workflow:review-pr` runs `/asvs:check-change` on every PR once the matrix exists.
