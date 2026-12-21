@@ -48,6 +48,11 @@ CLAUDE.md
 AGENTS.md
 .mcp.json
 .claude.json
+# OpenSpec's config and any custom schemas feed instructions to every OpenSpec agent, so they are
+# scanned although the rest of openspec/ is documentation
+openspec/config.yaml
+openspec/config.yml
+openspec/schemas/**
 
 # Exceptions: tests and styles never need a scan on their own (for example !src/**/*.test.ts, !**/*_test.go,
 # !src/**/*.css). They sit after the sensitive rules, so they win inside the code directories. Leave out
