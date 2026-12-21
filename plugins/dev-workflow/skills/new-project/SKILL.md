@@ -18,7 +18,7 @@ Find out and show the user, briefly:
 - Language(s), package managers and their manifest and lock files, supported runtime versions, how the project is built, tested and distributed (binaries, container image, library, web app), and its license (`LICENSE`; if none, ask, don't pick one).
 - Whether a CLAUDE.md, `.claude/settings.json`, `openspec/`, `docs/`, `.github/workflows/`, `.github/pull_request_template.md` or a README already exist, and what they say.
 - Whether the project has a database with migrations, and how schema changes reach production today (by hand, a workflow, or the platform).
-- The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`; for a personal account's plan, `gh api user --jq .plan.name`; for an organization, ask the owner).
+- The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`; for a personal account's plan, `gh api user --jq .plan.name` when `gh` is signed in as the owner; for an organization, ask the owner).
 - Whether the working tree is clean and the default branch matches its remote.
 
 Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability-check workflow, Claude Security PR gate, GitHub merge settings and ruleset, threat model, ASVS security verification, periodic ADAPT scan (only offered for a project that serves a web app).
