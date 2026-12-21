@@ -109,7 +109,7 @@ describe('decide', () => {
   })
 
   it('a sensitive file inside a documentation directory is scanned, and so is the gate test', () => {
-    for (const f of ['docs/CLAUDE.md', 'openspec/.claude/settings.json', 'docs/.claude/hooks/x.sh', '.github/security-scan.test.mjs']) {
+    for (const f of ['docs/CLAUDE.md', 'openspec/.claude/settings.json', 'docs/.claude/hooks/x.sh', '.github/security-scan.test.mjs', 'openspec/config.yaml', 'openspec/schemas/custom/schema.yaml']) {
       expect(decideFor([f]).decision, f).toBe('scan')
     }
   })
@@ -480,10 +480,12 @@ describe('workflow', () => {
     expect(WORKFLOW).toMatch(/^ {4}branches: \[[^\],*]+\]\n/m)
   })
 
-  it('permissions are exactly the two it needs', () => {
-    expect(WORKFLOW).toContain('permissions:\n  contents: read\n  pull-requests: read\n\n')
-    expect(WORKFLOW.match(/permissions:/g)).toHaveLength(1)
-    expect(WORKFLOW).not.toMatch(/: write/)
+  it('permissions are contents: read everywhere, plus pull-requests: read for the scan job only', () => {
+    expect(WORKFLOW).toContain('\npermissions:\n  contents: read\n\n')
+    expect(WORKFLOW).toContain('    name: Security scan\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    permissions:\n      contents: read\n      pull-requests: read\n    defaults:\n')
+    expect(WORKFLOW.match(/^\s*permissions:/gm)).toHaveLength(2)
+    expect(WORKFLOW.match(/pull-requests: read/g)).toHaveLength(1)
+    expect(WORKFLOW).not.toMatch(/:\s*['"]?write/)
   })
 
   it('every action and the marketplace are pinned to a full commit', () => {

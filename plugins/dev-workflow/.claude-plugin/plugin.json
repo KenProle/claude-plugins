@@ -1,6 +1,6 @@
 {
   "name": "dev-workflow",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Review a pull request with /code-review, /security-review and /sec-context:review (plus /asvs:check-change where the project has an ASVS matrix) in fresh agents and record the findings on the PR, and set up a new project with the same PR workflow, dependency policy, OpenSpec, docs tree with decision records, safe database migrations, PR template, plugins, a Claude Security scan gate on risky pull requests, a first threat model, ASVS security verification and a periodic ADAPT (OWASP ZAP) scan.",
   "author": {
     "name": "Ken Prole",

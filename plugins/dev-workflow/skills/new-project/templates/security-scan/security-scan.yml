@@ -18,9 +18,10 @@ on:
     branches: [{{DEFAULT_BRANCH}}]
     types: [opened, synchronize, reopened, ready_for_review]
 
+# Every job reads the repository only; the scan job alone may also read pull requests (claude-code-action).
+# The tests job runs the pull request's own code, so it keeps the workflow's contents: read.
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: security-scan-${{ github.event.pull_request.number }}
@@ -31,6 +32,9 @@ jobs:
     name: Security scan
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
     defaults:
       run:
         # An explicit shell turns on pipefail, so a pipe in the steps below cannot hide a failing command.
