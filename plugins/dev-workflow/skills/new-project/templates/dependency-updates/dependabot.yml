@@ -1,0 +1,43 @@
+# Template for /dev-workflow:new-project (vulncheck step). Copy to .github/dependabot.yml,
+# with one block per package ecosystem the survey found (check each `package-ecosystem`
+# value live in GitHub's Dependabot options reference: for example `npm`, `pip` (also for
+# Poetry), `uv`, `gomod`), keep the github-actions block, fill every {{…}} and drop these
+# first five comment lines. Keep the header comment below.
+# Version updates, checked every Monday. How to handle them: {{MAINTAINING_POINTER, for example
+# docs/maintaining.md ("Dependency updates")}}; policy: .claude/rules/dependencies.md.
+#
+# `cooldown` holds back the new version of each package Dependabot bumps until it is this many
+# days old, so a compromised or broken release has time to be noticed and pulled first. It does
+# not hold back the transitive versions the package manager resolves alongside a bump, and it
+# never delays security updates. Remediation time frames and why: {{ADR_LINK}}.
+version: 2
+updates:
+  - package-ecosystem: {{ECOSYSTEM}}
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      # Minor and patch updates of every package in one pull request; each major update gets its
+      # own, since it may need migration work.{{ SECRET_ADJACENT_NOTE, for example: " The Supabase
+      # CLI always gets its own: it runs with the production database password in migrate.yml."}}
+      {{ECOSYSTEM}}-minor-and-patch:
+        patterns: ["*"]
+        exclude-patterns: [{{SECRET_ADJACENT_PACKAGES, quoted; drop the line when there are none}}]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
