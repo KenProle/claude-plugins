@@ -2,9 +2,12 @@
 # with one block per package ecosystem the survey found (check each `package-ecosystem`
 # value live in GitHub's Dependabot options reference: for example `npm`, `pip` (also for
 # Poetry), `uv`, `gomod`), keep the github-actions block, fill every {{…}} and drop these
-# first five comment lines. Keep the header comment below.
-# Version updates, checked every Monday. How to handle them: {{MAINTAINING_POINTER, for example
-# docs/maintaining.md ("Dependency updates")}}; policy: .claude/rules/dependencies.md.
+# first eight comment lines. Keep the header comment below. {{MAINTAINING_POINTER}} is for example
+# docs/maintaining.md ("Dependency updates"); {{SECRET_ADJACENT_NOTE}} names the excluded packages and
+# why ("The Supabase CLI always gets its own: it runs with the database password in migrate.yml."),
+# or is dropped with its exclude-patterns line when there are none; the same for the actions.
+# Version updates, checked every Monday. How to handle them: {{MAINTAINING_POINTER}};
+# policy: .claude/rules/dependencies.md.
 #
 # `cooldown` holds back the new version of each package Dependabot bumps until it is this many
 # days old, so a compromised or broken release has time to be noticed and pulled first. It does
@@ -13,7 +16,7 @@
 version: 2
 updates:
   - package-ecosystem: {{ECOSYSTEM}}
-    directory: /
+    directory: {{DIRECTORY, where the manifest lives, for example /}}
     schedule:
       interval: weekly
       day: monday
@@ -23,11 +26,10 @@ updates:
       semver-major-days: 14
     groups:
       # Minor and patch updates of every package in one pull request; each major update gets its
-      # own, since it may need migration work.{{ SECRET_ADJACENT_NOTE, for example: " The Supabase
-      # CLI always gets its own: it runs with the production database password in migrate.yml."}}
+      # own, since it may need migration work. {{SECRET_ADJACENT_NOTE}}
       {{ECOSYSTEM}}-minor-and-patch:
         patterns: ["*"]
-        exclude-patterns: [{{SECRET_ADJACENT_PACKAGES, quoted; drop the line when there are none}}]
+        exclude-patterns: [{{SECRET_ADJACENT_PACKAGES}}]
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
@@ -39,5 +41,8 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # Every action in one pull request, except those that run beside a secret, which get their
+      # own. {{SECRET_ADJACENT_ACTIONS_NOTE, for example: claude-code-action receives the scan token.}}
       github-actions:
         patterns: ["*"]
+        exclude-patterns: [{{SECRET_ADJACENT_ACTIONS, for example "anthropics/claude-code-action"}}]
