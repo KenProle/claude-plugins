@@ -1,7 +1,7 @@
 ---
 name: new-project
-description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace and Anthropic's security-guidance plugin, a daily vulnerability check with weekly Dependabot updates, a Claude Security scan on risky pull requests, GitHub merge settings, a first threat model, OWASP ASVS security verification and a periodic ADAPT (OWASP ZAP) scan - adapted to the project's language and stack.
-argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | security-scan | github | threat-model | asvs | scan]"
+description: Set up a new or existing repository with Ken's development practices - PR-and-review workflow, dependency policy, OpenSpec, a docs tree with decision records, safe database migrations, a PR template, the kenprole-plugins marketplace and Anthropic's security-guidance plugin, a daily vulnerability check with weekly Dependabot updates, a Claude Security scan on risky pull requests, GitHub merge settings, a first threat model, OWASP ASVS security verification, a periodic ADAPT (OWASP ZAP) scan and a hook that checks each file Claude edits - adapted to the project's language and stack.
+argument-hint: "[all | claude-md | plugins | openspec | docs | migrations | pr-template | vulncheck | security-scan | github | threat-model | asvs | scan | edit-check]"
 disable-model-invocation: true
 ---
 
@@ -21,7 +21,7 @@ Find out and show the user, briefly:
 - The git remote, default branch, and repository visibility and plan (`gh repo view --json nameWithOwner,visibility,defaultBranchRef,isInOrganization`; for a personal account's plan, `gh api user --jq .plan.name` when `gh` is signed in as the owner; for an organization, ask the owner).
 - Whether the working tree is clean and the default branch matches its remote.
 
-Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability check and Dependabot updates, Claude Security PR gate, GitHub merge settings and ruleset, threat model, ASVS security verification, periodic ADAPT scan (only offered for a project that serves a web app).
+Then ask, in one `AskUserQuestion` (multi-select), which pieces to set up, preselecting what `$ARGUMENTS` named: CLAUDE.md sections, plugins in `.claude/settings.json`, OpenSpec, docs tree, database migrations (only offered when there is a database), PR template, vulnerability check and Dependabot updates, Claude Security PR gate, GitHub merge settings and ruleset, threat model, ASVS security verification, periodic ADAPT scan (only offered for a project that serves a web app), post-edit check hook.
 
 ## 1. Work on a branch
 
@@ -189,6 +189,39 @@ A manual scan of the running app with [ADAPT](https://github.com/KenProle/adapt)
 - For a single-page app, say in the doc that ZAP's standard spider reaches only the static files; offer an issue for a deeper scan (Ajax Spider or seeded routes, and a test session on the local backend), saying the Ajax Spider and the active scan stay limited to the local target's origin, since the Ajax Spider's browser follows links to other sites.
 - Cadence, recorded in the doc: monthly, and before a release that changes sign-in, access control, the security headers or the CSP. For a project that isn't deployed yet, file an issue for the first run, tied to the first deploy.
 
-## 14. Finish
+## 14. Post-edit check hook (`edit-check`)
+
+A Claude Code `PostToolUse` hook that checks each file Claude edits, right after the edit, and reports problems straight back to the session, so a broken edit is fixed at once instead of being found by a review or CI later. Built for KenProle/claude-plugins#11, after a usage report showed most "buggy code" friction came from self-inflicted edit errors: literal `\n` escapes in place of line breaks, broken string literals, wrong encodings, partly applied scripted edits. It never blocks or undoes an edit; Claude Code shows the report to Claude, which fixes the file.
+
+- **Copy.** `templates/edit-check/post-edit-check.mjs` to `.claude/hooks/post-edit-check.mjs`, with `{{PLUGIN_VERSION}}` and `{{DATE}}` filled (`post-edit-check.test.mjs` stays in this plugin). It is plain Node with no dependencies and runs without a shell, so it behaves the same in Git Bash, PowerShell, macOS and Linux. Node is already on the machine for OpenSpec and the security gate's tests; check `node --version` (18 or later) in the survey, and leave this step out, saying why, where Node isn't installed.
+- **What it checks by itself,** for every file type: UTF-8 text (no UTF-16, no NUL bytes, valid UTF-8), no merge-conflict markers, no edit written as several lines with literal `\n` escapes, and `.json`, `.ipynb` and `.webmanifest` files that parse as strict JSON (comments and trailing commas only in `.jsonc`, `tsconfig*.json`, `jsconfig*.json`, files under `.vscode/` or `.devcontainer/`, and the names in the script's `JSONC_NAMES`; add a project file there only after checking that the tool reading it accepts comments). Files outside the project folder (symlinks resolved), in `.git/` or `node_modules/`, and over 2 MB are skipped.
+- **This project's fast checks.** Replace the `// {{CHECKS}}` line with one entry per file type the project has a fast one-file check for, from the survey: its own linter or compiler, run on the edited file only. Each must take under about two seconds on one file; never a whole-project type check (`tsc --noEmit`, `mypy .`) or a test run, which belong in CI. Commands run without a shell from the project's top folder, with `{file}` (the edited file's absolute path) and `{dir}` (its folder as `./relative`); the first item is `"node"` or a real executable, and on Windows never an npm `.cmd` shim such as `npx`, so an npm tool runs as `["node", "node_modules/<package>/<bin file>", "{file}"]` (the script second, no Node flags before it), with the bin file taken from `npm view <package> bin` for the installed version. Examples to adapt, checking each tool's flags with `--help` first: oxlint, `{ ext: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"], run: ["node", "node_modules/oxlint/bin/oxlint", "{file}"] }`; ruff, `{ ext: [".py"], run: ["ruff", "check", "{file}"] }` (a bare `ruff` on `PATH`; never `uv run` or another runner that syncs or installs dependencies, which would install packages on an edit after a pull request changes the lock file); Go, `{ ext: [".go"], run: ["gofmt", "-l", "-e", "{file}"], failOnOutput: true }` and, if it stays fast, `{ ext: [".go"], run: ["go", "vet", "{dir}"] }` (only where it is acceptable that `go vet` may download missing modules, or the Go toolchain that `go.mod` asks for, after a pull request changes `go.mod`; set `GOFLAGS=-mod=mod` or `GOTOOLCHAIN=local` in the environment to rule that out, checking each with `go help environment` first). A bare command name is looked up only in the absolute folders on `PATH`, never in the project folder (Windows would otherwise run a same-named `.exe` from the repository first). A tool that isn't installed, including a `node` script under `node_modules/` before `npm ci`, is skipped silently, and all checks together stop after 45 seconds, inside the hook's 60. A project without a fast check keeps only the built-in checks with an empty list.
+- **Register it** in `.claude/settings.json` (merge; keep every existing hook, such as `security-guidance`'s, which comes from its plugin and runs alongside), in exec form, which the hooks reference recommends for a script path because it needs no shell and `node.exe` is a real executable on Windows:
+
+  ```json
+  {
+    "hooks": {
+      "PostToolUse": [
+        {
+          "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "node",
+              "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/post-edit-check.mjs"],
+              "timeout": 60
+            }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+
+  Check this against the current hooks reference (https://code.claude.com/docs/en/hooks): exec form (`args`), the `PostToolUse` input (`tool_input.file_path`, `notebook_path` for notebooks) and exit code 2 showing stderr to Claude.
+- **Check it.** Pipe a fake event at the copy and see it exit 2 with a report, then 0 for a clean file, for example `printf '{"tool_input":{"file_path":"bad.json"}}' | CLAUDE_PROJECT_DIR="$PWD" node .claude/hooks/post-edit-check.mjs` after writing `{"a": }` to `bad.json` (delete it afterwards), and once for each `CHECKS` entry with a file that should fail it. Then, in a session in the repository, ask Claude to write a broken JSON file and confirm it gets the report. In a folder Claude Code doesn't trust yet, project hooks may be ignored: Claude Code 2.1.357 ran `claude -p` in a fresh scratch repository without them and said so, and loaded the same hook from `--settings .claude/settings.json`. Check the current behaviour in the hooks reference before relying on it either way, and never run `claude -p` in a checkout whose `.claude/` you haven't read. Cloud sessions that start above the repository (project threads start in `/home/user`) don't read its `.claude/settings.json`, so the hook runs only in sessions started in the repository.
+- **Docs.** The `(with the edit-check step)` bullet of the CLAUDE.md template. The hook runs a command from the repository on every edit with the user's credentials, like any project hook, so `.claude/hooks/**` stays security-sensitive: the security gate's path list already scans `.claude/**`, and with the `threat-model` step add a line that a pull request changing `.claude/hooks/`, the `hooks` key of `.claude/settings.json`, or a file that a `CHECKS` entry runs by a relative path changes what runs on every contributor's machine. The report quotes tool output and parser messages, which can contain text from the edited file, indented under a label and with control characters removed.
+
+## 15. Finish
 
 Open the PR, then run `/dev-workflow:review-pr <N>` (the CLAUDE.md and workflow changes are not docs-only). Summarize what was set up, what was skipped and why, and anything the user must still do themselves (for example enabling GitHub Pages, adding secrets such as `CLAUDE_CODE_OAUTH_TOKEN`, adding `Security scan` to the ruleset after three real runs, or installing the plugins in other clones).
