@@ -132,10 +132,13 @@ describe("readProjectFile", () => {
     assert.equal(readProjectFile("src/a.txt", project).bytes.toString(), "hello\n");
     assert.ok(readProjectFile("..odd.txt", project));
   });
-  test("skips files outside the project, through symlinks, in node_modules, and folders", () => {
+  test("skips a symlink that points outside the project", (t) => {
+    if (!linked) return t.skip("symlinks not permitted here");
+    assert.equal(readProjectFile("link.txt", project), null);
+  });
+  test("skips files outside the project, in node_modules, and folders", () => {
     assert.equal(readProjectFile(path.join(outside, "secret.txt"), project), null);
     assert.equal(readProjectFile("../outside/secret.txt", project), null);
-    if (linked) assert.equal(readProjectFile("link.txt", project), null);
     assert.equal(readProjectFile("node_modules/pkg/i.js", project), null);
     assert.equal(readProjectFile("src", project), null);
     assert.equal(readProjectFile("missing.txt", project), null);
