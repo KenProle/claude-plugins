@@ -1,9 +1,9 @@
 // Tests for the post-edit check hook template. Run from the plugin repository:
-//   node --test plugins/dev-workflow/skills/new-project/templates/edit-check/
+//   node --test plugins/dev-workflow/skills/new-project/templates/edit-check/post-edit-check.test.mjs
 // Plain Node 22 or later, no install. Not copied into projects.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
@@ -13,7 +13,9 @@ import {
   editedTexts,
   inspect,
   looksEscaped,
+  allowsComments,
   readProjectFile,
+  resolveCommand,
   runChecks,
   stripJsonComments,
 } from "./post-edit-check.mjs";
@@ -54,6 +56,8 @@ test("stripJsonComments keeps strings and drops comments and trailing commas", (
   const text = '{\n  // note\n  "a": "http://x/*y*/", /* c */\n  "b": [1, 2,],\n}';
   assert.deepEqual(JSON.parse(stripJsonComments(text)), { a: "http://x/*y*/", b: [1, 2] });
   assert.deepEqual(JSON.parse(stripJsonComments('{"q": "say \\"//\\""}')), { q: 'say "//"' });
+  assert.deepEqual(JSON.parse(stripJsonComments('{"a": ",]", "b": ", }"}')), { a: ",]", b: ", }" });
+  assert.deepEqual(JSON.parse(stripJsonComments('[1, // last\n]')), [1]);
 });
 
 describe("inspect", () => {
@@ -77,6 +81,14 @@ describe("inspect", () => {
     const edit = `a${BS}n  b${BS}n  c${BS}n`;
     assert.match(inspect(utf8(edit), "a.md", { content: edit })[0], /literal/);
   });
+  test("only known JSON-with-comments files may hold comments", () => {
+    for (const name of ["tsconfig.json", "tsconfig.app.json", "jsconfig.json", "x.jsonc", ".vscode/settings.json", ".devcontainer/devcontainer.json", ".eslintrc.json"]) {
+      assert.equal(allowsComments(path.join(project, name)), true, name);
+    }
+    for (const name of ["x.json", ".claude/settings.json", ".mcp.json", "package.json", "plugin.json", "a.ipynb"]) {
+      assert.equal(allowsComments(path.join(project, name)), false, name);
+    }
+  });
   test("JSON must parse; JSON with comments is accepted where allowed", () => {
     assert.deepEqual(inspect(utf8('{"a": 1}'), "x.json", {}), []);
     assert.match(inspect(utf8('{"a": 1,,}'), "x.json", {})[0], /does not parse/);
@@ -85,6 +97,8 @@ describe("inspect", () => {
     assert.deepEqual(inspect(utf8(commented), "settings.jsonc", {}), []);
     assert.match(inspect(utf8(commented), "package.json", {})[0], /does not parse/);
     assert.match(inspect(utf8(commented), "app.webmanifest", {})[0], /does not parse/);
+    assert.match(inspect(utf8('{"a": 1,}'), ".claude/settings.json", {})[0], /does not parse/);
+    assert.match(inspect(utf8('{"a": 1,}'), "x.json", {})[0], /does not parse/);
     assert.match(inspect(utf8('\uFEFF{"a": 1}'), "x.json", {})[0], /byte order mark/);
   });
 });
@@ -108,6 +122,35 @@ describe("readProjectFile", () => {
     assert.equal(readProjectFile("node_modules/pkg/i.js", project), null);
     assert.equal(readProjectFile("src", project), null);
     assert.equal(readProjectFile("missing.txt", project), null);
+    if (process.platform !== "win32") {
+      spawnSync("mkfifo", [path.join(project, "pipe.json")]);
+      assert.equal(readProjectFile("pipe.json", project), null);
+    }
+  });
+});
+
+describe("resolveCommand", () => {
+  const bin = path.join(scratch, "bin");
+  mkdirSync(bin);
+  for (const dir of [bin, project]) {
+    writeFileSync(path.join(dir, "fake-tool"), "#!/bin/sh\nexit 0\n");
+    chmodSync(path.join(dir, "fake-tool"), 0o755);
+  }
+
+  test("node is this Node", () => {
+    assert.equal(resolveCommand("node", project), process.execPath);
+  });
+  test("a bare name is found only in absolute PATH folders, never the project folder", () => {
+    const env = { PATH: [".", "", "relative/dir", bin].join(path.delimiter) };
+    assert.equal(resolveCommand("fake-tool", project, env), path.join(bin, "fake-tool"));
+    assert.equal(resolveCommand("fake-tool", project, { PATH: "." }), null);
+    assert.equal(resolveCommand("no-such-tool-xyz", project, env), null);
+  });
+  test("a name with a path separator is taken from the project folder", () => {
+    assert.equal(resolveCommand("./fake-tool", project), path.join(project, "fake-tool"));
+  });
+  test("on Windows only .exe and .com are tried, so .cmd shims are never picked", () => {
+    assert.equal(resolveCommand("npx", "C:\\p", { PATH: "C:\\nowhere" }, "win32"), null);
   });
 });
 
@@ -129,10 +172,21 @@ describe("runChecks", () => {
   test("ignores other extensions and missing tools", () => {
     assert.deepEqual(runChecks([{ ext: [".py"], run: ["node", "-e", "process.exit(1)"] }], file, project), []);
     assert.deepEqual(runChecks([{ ext: [".js"], run: ["no-such-tool-xyz", "{file}"] }], file, project), []);
+    assert.deepEqual(runChecks([{ ext: [".js"], run: ["node", "node_modules/missing/bin/tool", "{file}"] }], file, project), []);
   });
   test("failOnOutput fails on output with exit 0", () => {
     const check = [{ ext: [".js"], run: ["node", "-e", "console.log('needs formatting')"], failOnOutput: true }];
     assert.match(runChecks(check, file, project)[0], /needs formatting/);
+  });
+  test("tool output is quoted, indented and stripped of control characters", () => {
+    const check = [{ ext: [".js"], run: ["node", "-e", "console.log('\\u001b[31mred\\u001b[0m\\u0007 x\\nnext'); process.exit(1)"] }];
+    const [problem] = runChecks(check, file, project);
+    assert.match(problem, /Its output, quoted:\n {4}red x\n {4}next$/);
+  });
+  test("checks stop at the time budget", () => {
+    const slow = { ext: [".js"], run: ["node", "-e", "setTimeout(() => {}, 300)"] };
+    const problems = runChecks([slow, slow, slow], file, project, 250);
+    assert.ok(problems.some((p) => /longer than the hook allows/.test(p)));
   });
   test("a slow check is stopped and reported", () => {
     const check = [{ ext: [".js"], run: ["node", "-e", "setTimeout(() => {}, 5000)"], timeoutMs: 200 }];
@@ -143,6 +197,12 @@ describe("runChecks", () => {
     writeFileSync(odd, "x\n");
     const check = [{ ext: [".js"], run: ["node", "-e", "process.exit(process.argv[1].endsWith('a; echo pwned $(id).js') ? 0 : 1)", "{file}"] }];
     assert.deepEqual(runChecks(check, odd, project), []);
+  });
+  test("a file name with $ patterns is passed unchanged", () => {
+    const dollar = path.join(project, "src", "a$$b$&.js");
+    writeFileSync(dollar, "x\n");
+    const check = [{ ext: [".js"], run: ["node", "-e", "process.exit(process.argv[1].endsWith('a$$b$&.js') ? 0 : 1)", "{file}"] }];
+    assert.deepEqual(runChecks(check, dollar, project), []);
   });
 });
 
@@ -164,7 +224,17 @@ describe("the hook as Claude Code runs it", () => {
     writeFileSync(path.join(project, "bad.json"), '{"a": }\n');
     const result = run({ tool_name: "Edit", tool_input: { file_path: path.join(project, "bad.json"), new_string: '"a": }' } });
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /^Post-edit check of bad\.json:\n- The JSON does not parse/);
+    assert.match(result.stderr, /^Post-edit check of bad\.json:\n- The JSON does not parse\. The parser says, quoted:\n    /);
+  });
+  test("runs when started through a symlinked folder", () => {
+    const linked = path.join(scratch, "linked-hooks");
+    symlinkSync(path.dirname(HOOK), linked);
+    const result = spawnSync(process.execPath, [path.join(linked, path.basename(HOOK))], {
+      input: JSON.stringify({ tool_input: { file_path: path.join(project, "bad.json") } }),
+      encoding: "utf8",
+      env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+    });
+    assert.equal(result.status, 2);
   });
   test("falls back to the event's cwd without CLAUDE_PROJECT_DIR", () => {
     const result = run({ cwd: project, tool_input: { file_path: "bad.json" } }, { CLAUDE_PROJECT_DIR: "" });
