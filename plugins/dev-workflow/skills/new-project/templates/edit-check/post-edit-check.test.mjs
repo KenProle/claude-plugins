@@ -14,6 +14,7 @@ import {
   inspect,
   looksEscaped,
   allowsComments,
+  cleanLine,
   readProjectFile,
   resolveCommand,
   runChecks,
@@ -30,7 +31,21 @@ mkdirSync(outside);
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const utf8 = (text) => Buffer.from(text, "utf8");
+// Windows refuses symlinks without Developer Mode or admin rights; those tests are skipped there.
+const trySymlink = (target, link, type) => {
+  try {
+    symlinkSync(target, link, type);
+    return true;
+  } catch (error) {
+    if (error.code === "EPERM") return false;
+    throw error;
+  }
+};
 const BS = "\\";
+
+test("cleanLine keeps text on one line", () => {
+  assert.equal(cleanLine("a\n- fake bullet\r\nb\u001b[38:5:1mc"), "a - fake bullet bc");
+});
 
 describe("looksEscaped", () => {
   test("flags several lines written with literal escapes", () => {
@@ -83,11 +98,13 @@ describe("inspect", () => {
   });
   test("only known JSON-with-comments files may hold comments", () => {
     for (const name of ["tsconfig.json", "tsconfig.app.json", "jsconfig.json", "x.jsonc", ".vscode/settings.json", ".devcontainer/devcontainer.json", ".eslintrc.json"]) {
-      assert.equal(allowsComments(path.join(project, name)), true, name);
+      assert.equal(allowsComments(name), true, name);
     }
     for (const name of ["x.json", ".claude/settings.json", ".mcp.json", "package.json", "plugin.json", "a.ipynb"]) {
-      assert.equal(allowsComments(path.join(project, name)), false, name);
+      assert.equal(allowsComments(name), false, name);
     }
+    // Only folders inside the project count: a project under ~/.vscode/ is still strict.
+    assert.match(inspect(utf8('{"a": 1,}'), "/home/u/.vscode/extensions/p/.claude/settings.json", {}, ".claude/settings.json")[0], /does not parse/);
   });
   test("JSON must parse; JSON with comments is accepted where allowed", () => {
     assert.deepEqual(inspect(utf8('{"a": 1}'), "x.json", {}), []);
@@ -108,7 +125,7 @@ describe("readProjectFile", () => {
   writeFileSync(path.join(project, "..odd.txt"), "odd\n");
   writeFileSync(path.join(project, "node_modules", "pkg", "i.js"), "x\n");
   writeFileSync(path.join(outside, "secret.txt"), "secret\n");
-  symlinkSync(path.join(outside, "secret.txt"), path.join(project, "link.txt"));
+  const linked = trySymlink(path.join(outside, "secret.txt"), path.join(project, "link.txt"));
 
   test("reads a file inside the project, by absolute or relative path", () => {
     assert.equal(readProjectFile(path.join(project, "src", "a.txt"), project).bytes.toString(), "hello\n");
@@ -118,7 +135,7 @@ describe("readProjectFile", () => {
   test("skips files outside the project, through symlinks, in node_modules, and folders", () => {
     assert.equal(readProjectFile(path.join(outside, "secret.txt"), project), null);
     assert.equal(readProjectFile("../outside/secret.txt", project), null);
-    assert.equal(readProjectFile("link.txt", project), null);
+    if (linked) assert.equal(readProjectFile("link.txt", project), null);
     assert.equal(readProjectFile("node_modules/pkg/i.js", project), null);
     assert.equal(readProjectFile("src", project), null);
     assert.equal(readProjectFile("missing.txt", project), null);
@@ -132,9 +149,10 @@ describe("readProjectFile", () => {
 describe("resolveCommand", () => {
   const bin = path.join(scratch, "bin");
   mkdirSync(bin);
+  const fakeName = process.platform === "win32" ? "fake-tool.exe" : "fake-tool";
   for (const dir of [bin, project]) {
-    writeFileSync(path.join(dir, "fake-tool"), "#!/bin/sh\nexit 0\n");
-    chmodSync(path.join(dir, "fake-tool"), 0o755);
+    writeFileSync(path.join(dir, fakeName), "#!/bin/sh\nexit 0\n");
+    chmodSync(path.join(dir, fakeName), 0o755);
   }
 
   test("node is this Node", () => {
@@ -142,15 +160,16 @@ describe("resolveCommand", () => {
   });
   test("a bare name is found only in absolute PATH folders, never the project folder", () => {
     const env = { PATH: [".", "", "relative/dir", bin].join(path.delimiter) };
-    assert.equal(resolveCommand("fake-tool", project, env), path.join(bin, "fake-tool"));
+    assert.equal(resolveCommand("fake-tool", project, env), path.join(bin, fakeName));
     assert.equal(resolveCommand("fake-tool", project, { PATH: "." }), null);
     assert.equal(resolveCommand("no-such-tool-xyz", project, env), null);
   });
   test("a name with a path separator is taken from the project folder", () => {
-    assert.equal(resolveCommand("./fake-tool", project), path.join(project, "fake-tool"));
+    assert.equal(resolveCommand(`./${fakeName}`, project), path.join(project, fakeName));
   });
   test("on Windows only .exe and .com are tried, so .cmd shims are never picked", () => {
     assert.equal(resolveCommand("npx", "C:\\p", { PATH: "C:\\nowhere" }, "win32"), null);
+    assert.equal(resolveCommand("npx", "C:\\p", { PATH: '"C:\\Program Files\\nowhere"' }, "win32"), null);
   });
 });
 
@@ -187,6 +206,7 @@ describe("runChecks", () => {
     const slow = { ext: [".js"], run: ["node", "-e", "setTimeout(() => {}, 300)"] };
     const problems = runChecks([slow, slow, slow], file, project, 250);
     assert.ok(problems.some((p) => /longer than the hook allows/.test(p)));
+    assert.ok(!problems.some((p) => /make this check faster/.test(p)));
   });
   test("a slow check is stopped and reported", () => {
     const check = [{ ext: [".js"], run: ["node", "-e", "setTimeout(() => {}, 5000)"], timeoutMs: 200 }];
@@ -226,9 +246,9 @@ describe("the hook as Claude Code runs it", () => {
     assert.equal(result.status, 2);
     assert.match(result.stderr, /^Post-edit check of bad\.json:\n- The JSON does not parse\. The parser says, quoted:\n    /);
   });
-  test("runs when started through a symlinked folder", () => {
+  test("runs when started through a symlinked folder", (t) => {
     const linked = path.join(scratch, "linked-hooks");
-    symlinkSync(path.dirname(HOOK), linked);
+    if (!trySymlink(path.dirname(HOOK), linked, "junction")) return t.skip("symlinks not permitted here");
     const result = spawnSync(process.execPath, [path.join(linked, path.basename(HOOK))], {
       input: JSON.stringify({ tool_input: { file_path: path.join(project, "bad.json") } }),
       encoding: "utf8",

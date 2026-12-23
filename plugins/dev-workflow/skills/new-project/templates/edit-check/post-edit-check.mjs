@@ -22,7 +22,8 @@
 //                folder. "{file}" is the edited file's absolute path, "{dir}" its folder as
 //                "./relative/path". The first item must be "node" (this Node) or a real
 //                executable on PATH; on Windows never an npm .cmd shim such as npx, so run an
-//                npm tool as ["node", "node_modules/<package>/<bin file>", ...].
+//                npm tool as ["node", "node_modules/<package>/<bin file>", ...], with the
+//                script as the second item (no Node flags before it).
 //   failOnOutput optional; true when the tool reports problems on stdout with exit code 0
 //                (for example `gofmt -l`).
 //   timeoutMs    optional; default 20000.
@@ -46,9 +47,12 @@ const CHECKS_BUDGET_MS = 45000; // All CHECKS together, inside the hook's 60-sec
 /** Text from a file or a tool, made safe to quote: no ANSI escapes or other control characters. */
 export function clean(text) {
   return String(text)
-    .replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]/g, "")
+    .replace(/\u001b\[[0-?]*[ -\/]*[@-~]/g, "")
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 }
+
+/** clean() for text that must stay on one line, such as a file name or a command. */
+export const cleanLine = (text) => clean(String(text).replace(/[\r\n]+/g, " "));
 
 const quoted = (text) => clean(text).split("\n").map((line) => `    ${line}`).join("\n");
 
@@ -69,7 +73,7 @@ const TEXT_EXTS = new Set(
 const JSONC_NAMES = new Set(["devcontainer.json", ".devcontainer.json", ".eslintrc.json"]);
 const JSON_EXTS = new Set([".json", ".jsonc", ".ipynb", ".webmanifest"]);
 
-/** True when the JSON file may hold comments and trailing commas. */
+/** True when the JSON file (its path inside the project) may hold comments and trailing commas. */
 export function allowsComments(filePath) {
   const base = path.basename(filePath).toLowerCase();
   if (path.extname(base) === ".jsonc" || JSONC_NAMES.has(base)) return true;
@@ -158,7 +162,7 @@ export function stripJsonComments(text) {
 }
 
 /** Built-in checks on the file's bytes. Returns a list of problems, empty when it is fine. */
-export function inspect(bytes, filePath, toolInput) {
+export function inspect(bytes, filePath, toolInput, relPath = filePath) {
   const ext = path.extname(filePath).toLowerCase();
   const knownText = TEXT_EXTS.has(ext);
   const problems = [];
@@ -197,7 +201,7 @@ export function inspect(bytes, filePath, toolInput) {
   if (JSON_EXTS.has(ext)) {
     if (text.startsWith("\uFEFF")) {
       problems.push("The JSON file starts with a UTF-8 byte order mark, which JSON parsers reject.");
-    } else if (allowsComments(filePath)) {
+    } else if (allowsComments(relPath)) {
       try {
         JSON.parse(stripJsonComments(text));
       } catch (error) {
@@ -227,7 +231,8 @@ export function resolveCommand(name, projectDir, env = process.env, platform = p
   const pathApi = platform === "win32" ? path.win32 : path.posix;
   const names =
     platform === "win32" && !/\.(exe|com)$/i.test(name) ? [`${name}.exe`, `${name}.com`] : [name];
-  for (const dir of (env.PATH ?? env.Path ?? "").split(pathApi.delimiter)) {
+  for (const entry of (env.PATH ?? env.Path ?? "").split(pathApi.delimiter)) {
+    const dir = platform === "win32" ? entry.replace(/^"(.*)"$/, "$1") : entry;
     if (dir === "" || !pathApi.isAbsolute(dir)) continue;
     for (const candidate of names) {
       const full = pathApi.join(dir, candidate);
@@ -263,7 +268,8 @@ export function runChecks(checks, realFile, projectDir, budgetMs = CHECKS_BUDGET
       problems.push("The remaining checks were skipped: together they took longer than the hook allows.");
       break;
     }
-    const timeout = Math.min(Number.isFinite(check.timeoutMs) ? check.timeoutMs : 20000, remaining);
+    const ownTimeout = Number.isFinite(check.timeoutMs) ? check.timeoutMs : 20000;
+    const timeout = Math.min(ownTimeout, remaining);
     const result = spawnSync(command, args.slice(1), {
       cwd: projectDir,
       encoding: "utf8",
@@ -276,15 +282,19 @@ export function runChecks(checks, realFile, projectDir, budgetMs = CHECKS_BUDGET
     if (result.error) {
       if (result.error.code === "ENOENT") continue; // Not installed here.
       if (result.error.code === "ETIMEDOUT") {
-        problems.push(`\`${clean(shown)}\` took longer than ${timeout / 1000}s and was stopped; make this check faster or remove it.`);
+        problems.push(
+          timeout < ownTimeout
+            ? `\`${cleanLine(shown)}\` was stopped: the checks together took longer than the hook allows.`
+            : `\`${cleanLine(shown)}\` took longer than ${Math.round(timeout / 100) / 10}s and was stopped; make this check faster or remove it.`,
+        );
         continue;
       }
-      problems.push(`\`${shown}\` could not run: ${clean(result.error.message)}`);
+      problems.push(`\`${cleanLine(shown)}\` could not run: ${cleanLine(result.error.message)}`);
       continue;
     }
     const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
     if (result.status !== 0 || (check.failOnOutput && output !== "")) {
-      problems.push(`\`${clean(shown)}\` failed (exit ${result.status ?? result.signal}). Its output, quoted:\n${quoted(output)}`);
+      problems.push(`\`${cleanLine(shown)}\` failed (exit ${result.status ?? result.signal}). Its output, quoted:\n${quoted(output)}`);
     }
   }
   return problems;
@@ -306,7 +316,9 @@ export function readProjectFile(filePath, projectDir) {
   let fd;
   try {
     if (!statSync(realFile).isFile()) return null; // Not a folder, FIFO or device: opening one could block.
-    fd = openSync(realFile, "r");
+    // No following a symlink swapped in since the checks above, and no blocking on a FIFO
+    // (POSIX; Windows has neither flag). fstat below rechecks what was opened.
+    fd = openSync(realFile, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.size > MAX_BYTES) return null;
     const bytes = Buffer.alloc(stat.size);
@@ -359,11 +371,12 @@ function main() {
 
   const file = readProjectFile(filePath, projectDir);
   if (!file) return 0;
-  const problems = inspect(file.bytes, file.realFile, toolInput);
+  const relPath = path.relative(file.realProject, file.realFile);
+  const problems = inspect(file.bytes, file.realFile, toolInput, relPath);
   if (problems.length === 0) problems.push(...runChecks(CHECKS, file.realFile, file.realProject));
   if (problems.length === 0) return 0;
 
-  let report = `Post-edit check of ${clean(path.relative(file.realProject, file.realFile))}:\n- ${problems.join("\n- ")}`;
+  let report = `Post-edit check of ${cleanLine(relPath)}:\n- ${problems.join("\n- ")}`;
   if (report.length > MAX_REPORT) report = `${report.slice(0, MAX_REPORT)}\n[report cut]`;
   process.stderr.write(`${report}\n`);
   return 2;
