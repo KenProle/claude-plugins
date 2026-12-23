@@ -6,6 +6,8 @@ paths:
      {{DEPENDENCY_RULE_PATHS}} is a YAML list of the manifest and lock files, .github/workflows/**,
      .github/dependabot.yml, .claude/settings.json and, with OpenSpec, "openspec/changes/**/design.md",
      each quoted, for example:  - "package.json"
+     (with the vulncheck step) {{DEPENDENCY_FILES}} also says that Dependabot (.github/dependabot.yml) proposes updates for those
+     ecosystems and GitHub Actions weekly, and where the procedure for handling them is (docs/maintaining.md).
      Fill every other {{…}} as in claude-md-sections.md, and delete this comment. -->
 
 # Third-party dependencies
